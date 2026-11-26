@@ -648,8 +648,9 @@ async fn resume(
 /// What a browser guest may send. Everything else (start, settings, deal
 /// now, pausing) belongs to the host app. The engine still checks that each
 /// action is this player's to take.
-const GUEST_ACTIONS: [&str; 17] = [
+const GUEST_ACTIONS: [&str; 18] = [
     "ready",
+    "look",
     "topic_vote",
     "role_ready",
     "clue",

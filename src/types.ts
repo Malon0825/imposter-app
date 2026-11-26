@@ -1,6 +1,8 @@
 export interface Player {
   id: string;
   name: string;
+  /** One of the 12 looks (src/v2/looks.ts); never shared in a party. */
+  look: string;
   ready: boolean;
   connected: boolean;
   left: boolean;

@@ -29,6 +29,36 @@ async function smokeBrowserGuests(page) {
     "Host did not generate a shared QR URL",
   );
   const native = await bridge("join", { invitation, player: "Sam" }); // Real Rust pinned-TLS guest.
+  // Download budgets for browser guests (design/v2-3d-v1/BUILD-SPEC.md §7):
+  // what the host's phone has to serve each guest over Wi-Fi.
+  const MB = 1024 * 1024;
+  const BUDGET = { join: 1.5 * MB, lobby: 1.5 * MB, round: 1 * MB };
+  const STATIC = new Set(["document", "script", "stylesheet", "image", "font", "media"]);
+  const meterDownloads = (context, origin) => {
+    const meter = { bytes: 0, pending: new Set() };
+    context.on("requestfinished", (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== origin) return;
+      const art = /^\/(art|assets)\//.test(url.pathname);
+      if (!STATIC.has(request.resourceType()) && !art) return;
+      const sized = request
+        .sizes()
+        .then((s) => {
+          meter.bytes += s.responseBodySize + s.responseHeadersSize;
+        })
+        .catch(() => {})
+        .finally(() => meter.pending.delete(sized));
+      meter.pending.add(sized);
+    });
+    meter.read = async (p) => {
+      await p.waitForTimeout(300);
+      await Promise.all([...meter.pending]);
+      return meter.bytes;
+    };
+    return meter;
+  };
+  const downloads = {};
+  const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
   let round = 0;
   const act = async (session, kind, value = null) => {
     const v = await bridge("action", {
@@ -70,6 +100,8 @@ async function smokeBrowserGuests(page) {
           : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Version/18.6 Mobile/15E148 Safari/604.1",
       });
       ownedContexts.push(context);
+      const meter = meterDownloads(context, new URL(invitation).origin);
+      const sizes = (downloads[name] = {});
       await context.addInitScript(() => {
         Object.defineProperty(crypto, "randomUUID", {
           value: undefined,
@@ -89,6 +121,7 @@ async function smokeBrowserGuests(page) {
         .waitFor();
       await p.evaluate(() => document.fonts.ready);
       await p.waitForTimeout(400);
+      sizes.join = await meter.read(p);
       const layout = await p.evaluate(() => {
         const controls = [...document.querySelectorAll(".actions .button")];
         return {
@@ -156,6 +189,14 @@ async function smokeBrowserGuests(page) {
       await p
         .getByRole("heading", { name: "Offline friends", exact: true })
         .waitFor();
+      // The first guest retried a lost join and reloaded on the way in, so
+      // only the second one's lobby download is a clean measure.
+      if (i) {
+        await p.evaluate(() =>
+          Promise.all([...document.images].map((img) => img.decode().catch(() => {}))),
+        );
+        sizes.lobby = (await meter.read(p)) - sizes.join;
+      }
       const stored = await p.evaluate(() =>
         JSON.parse(localStorage.getItem("imposter.web.session.v1")),
       );
@@ -193,7 +234,8 @@ async function smokeBrowserGuests(page) {
         p = replacement;
       }
       await p.getByRole("button", { name: "I’m ready", exact: true }).click();
-      guests.push({ page: p, context, session: restored, name });
+      const roundStart = await meter.read(p);
+      guests.push({ page: p, context, session: restored, name, meter, roundStart });
     }
     assert(
       (await bridge("state", { session_id: host.session_id })).players
@@ -326,10 +368,27 @@ async function smokeBrowserGuests(page) {
       await g.page.getByRole("button", { name: "Dare", exact: true }).click();
       await g.page.getByRole("button", { name: "Done", exact: true }).click();
     }
-    for (const g of guests)
+    for (const g of guests) {
       await g.page
         .getByRole("heading", { name: "The standings", exact: true })
         .waitFor();
+      // The first guest reloads mid-round to test a locked vote, which
+      // fetches the app again; only the second guest's round is clean.
+      if (g !== guests[0])
+        downloads[g.name].round = (await g.meter.read(g.page)) - g.roundStart;
+    }
+    const overBudget = Object.entries(downloads).flatMap(([name, sizes]) =>
+      Object.entries(sizes)
+        .filter(([stage, bytes]) => bytes > BUDGET[stage])
+        .map(
+          ([stage, bytes]) =>
+            `${name} downloaded ${kb(bytes)} for the ${stage}, over the ${kb(BUDGET[stage])} budget`,
+        ),
+    );
+    if (overBudget.length)
+      failures.push(
+        `${overBudget.join("; ")} (all: ${JSON.stringify(downloads, (k, v) => (typeof v === "number" ? kb(v) : v))})`,
+      );
     await act(host, "end");
     for (const g of guests) {
       await g.page
@@ -351,6 +410,12 @@ async function smokeBrowserGuests(page) {
     return {
       passed: true,
       players: 4,
+      downloads: Object.fromEntries(
+        Object.entries(downloads).map(([name, sizes]) => [
+          name,
+          Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, kb(v)])),
+        ]),
+      ),
       checks: [
         "production offline assets",
         "shared invitation",
@@ -366,6 +431,7 @@ async function smokeBrowserGuests(page) {
         "human dare turn",
         "final rankings",
         "no external requests",
+        "guest download budgets",
       ],
     };
   } finally {

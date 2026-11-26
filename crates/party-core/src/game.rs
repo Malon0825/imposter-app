@@ -27,6 +27,12 @@ const TOPIC_HOLD: Duration = Duration::from_millis(3500);
 const RESULT_BEAT: Duration = Duration::from_secs(1);
 // Each player reads their own outcome before everyone's results open.
 const PERSONAL_BEAT: Duration = Duration::from_secs(2);
+/// The character looks a player can play as, one per player in a party
+/// (12 looks for the 12-player maximum). A look never means a role.
+pub const LOOKS: [&str; 12] = [
+    "beret", "brooch", "moustache", "glasses", "cravat", "monocle", "pearls", "bowtie", "newsboy",
+    "leather", "fan", "carnation",
+];
 #[derive(Clone, Debug)]
 pub struct Player {
     pub id: String,
@@ -37,6 +43,8 @@ pub struct Player {
     pub left: bool,
     pub points: i32,
     pub earned: i32,
+    /// One of `LOOKS`, never shared with another player still in the party.
+    pub look: String,
 }
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ScoreBreakdown {
@@ -186,6 +194,7 @@ impl Game {
             left: false,
             points: 0,
             earned: 0,
+            look: LOOKS.choose(&mut rand::thread_rng()).unwrap().to_string(),
         };
         Ok(Self {
             id: Uuid::new_v4().to_string(),
@@ -253,6 +262,8 @@ impl Game {
             left: false,
             points: 0,
             earned: 0,
+            // There are as many looks as seats, so a free one always exists.
+            look: self.free_looks().choose(&mut rand::thread_rng()).unwrap().to_string(),
         };
         // A late arrival joins the current fairness baseline, rather than being
         // repeatedly selected to catch up on rounds they never played.
@@ -266,6 +277,14 @@ impl Game {
         self.players.push(p.clone());
         self.revision += 1;
         Ok(p)
+    }
+    /// Looks no player still in the party holds; a player who left frees theirs.
+    pub fn free_looks(&self) -> Vec<&'static str> {
+        let active = self.active();
+        LOOKS
+            .into_iter()
+            .filter(|look| !active.iter().any(|p| p.look == *look))
+            .collect()
     }
     pub fn actor(&self, token: &str) -> GameResult<String> {
         self.players
@@ -512,6 +531,18 @@ impl Game {
                 };
                 self.reset_card_session();
                 self.to_lobby();
+            }
+            "look" => {
+                self.require_phase(&["lobby"])?;
+                if !LOOKS.contains(&value) {
+                    return Err("Pick one of the looks.".into());
+                }
+                let mine = self.players.iter().any(|p| p.id == actor && p.look == value);
+                if !mine && !self.free_looks().contains(&value) {
+                    return Err("Someone already has that look. Pick another.".into());
+                }
+                let p = self.players.iter_mut().find(|p| p.id == actor).unwrap();
+                p.look = value.to_string();
             }
             "ready" => {
                 self.require_phase(&["lobby"])?;
@@ -1754,7 +1785,7 @@ impl Game {
             "leaders":if self.phase == "topic_voting" {vec![]}else{self.round.topic_leaders.clone()},
             "selected_topic":self.round.topic
           }))}else{None},
-          "players":eligible.iter().map(|p|json!({"id":p.id,"name":p.name,"ready":p.ready,"connected":p.connected,"left":p.left,"points":visible_points(p),"earned":if results {p.earned}else{0},"report_penalty":if results {self.round.scores.get(&p.id).map(|s|s.penalty).unwrap_or(0)}else{0},"report_round":if results {self.round.report_penalties.get(&p.id)}else{None}})).collect::<Vec<_>>(),
+          "players":eligible.iter().map(|p|json!({"id":p.id,"name":p.name,"look":p.look,"ready":p.ready,"connected":p.connected,"left":p.left,"points":visible_points(p),"earned":if results {p.earned}else{0},"report_penalty":if results {self.round.scores.get(&p.id).map(|s|s.penalty).unwrap_or(0)}else{0},"report_round":if results {self.round.report_penalties.get(&p.id)}else{None}})).collect::<Vec<_>>(),
           "private_role":private_role,
           "cards":self.cards_view(actor, results),
           "clue_turn":self.round.clue_turn,"clues":self.round.clues.iter().flat_map(|(player_id, turns)| turns.iter().map(move |(turn, text)| json!({"player_id":player_id,"turn":turn,"text":text}))).collect::<Vec<_>>(),
@@ -1823,6 +1854,46 @@ mod tests {
         action(&mut g, &h, "start", Value::Null).unwrap();
         finish_topics(&mut g);
         g
+    }
+
+    #[test]
+    fn every_player_gets_their_own_look() {
+        let mut g = Game::new("Friday", "Alex", "Wi-Fi").unwrap();
+        for n in 1..12 {
+            g.join(&format!("Player {n}")).unwrap();
+        }
+        let looks: HashSet<_> = g.players.iter().map(|p| p.look.clone()).collect();
+        assert_eq!(looks.len(), 12, "a full party wears all twelve looks");
+        assert!(g.free_looks().is_empty());
+        let view = g.view(&g.host.clone());
+        assert!(view["players"].as_array().unwrap().iter().all(|p| LOOKS.contains(&p["look"].as_str().unwrap())));
+    }
+
+    #[test]
+    fn a_player_can_change_to_a_free_look_in_the_lobby() {
+        let mut g = Game::new("Friday", "Alex", "Wi-Fi").unwrap();
+        let sam = g.join("Sam").unwrap().id;
+        let host = g.host.clone();
+        let host_look = g.players[0].look.clone();
+        let free = g.free_looks()[0];
+        action(&mut g, &sam, "look", json!(free)).unwrap();
+        assert_eq!(g.players[1].look, free);
+        // Keeping your own look is fine; taking someone else's is not.
+        action(&mut g, &sam, "look", json!(free)).unwrap();
+        assert!(action(&mut g, &sam, "look", json!(host_look)).unwrap_err().contains("already has"));
+        assert!(action(&mut g, &sam, "look", json!("detective")).unwrap_err().contains("Pick one"));
+        // Leaving frees the look for someone else.
+        action(&mut g, &sam, "leave", Value::Null).unwrap();
+        action(&mut g, &host, "look", json!(free)).unwrap();
+        assert_eq!(g.players[0].look, free);
+    }
+
+    #[test]
+    fn looks_are_chosen_only_in_the_lobby() {
+        let mut g = party();
+        let sam = g.players[1].id.clone();
+        let free = g.free_looks()[0];
+        assert!(action(&mut g, &sam, "look", json!(free)).is_err());
     }
 
     #[test]

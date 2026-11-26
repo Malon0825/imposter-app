@@ -1,0 +1,91 @@
+{
+ "version": 1,
+ "files": {
+  "beret-portrait.webp": {
+   "bytes": 21012,
+   "w": 320,
+   "h": 320
+  },
+  "beret-seat.webp": {
+   "bytes": 62624,
+   "w": 480,
+   "h": 720
+  },
+  "brooch-portrait.webp": {
+   "bytes": 21950,
+   "w": 320,
+   "h": 320
+  },
+  "brooch-seat.webp": {
+   "bytes": 57052,
+   "w": 480,
+   "h": 720
+  },
+  "cravat-portrait.webp": {
+   "bytes": 21880,
+   "w": 320,
+   "h": 320
+  },
+  "cravat-seat.webp": {
+   "bytes": 58314,
+   "w": 480,
+   "h": 720
+  },
+  "glasses-portrait.webp": {
+   "bytes": 16512,
+   "w": 320,
+   "h": 320
+  },
+  "glasses-seat.webp": {
+   "bytes": 46890,
+   "w": 480,
+   "h": 720
+  },
+  "monocle-portrait.webp": {
+   "bytes": 24150,
+   "w": 320,
+   "h": 320
+  },
+  "monocle-seat.webp": {
+   "bytes": 75080,
+   "w": 480,
+   "h": 720
+  },
+  "moustache-portrait.webp": {
+   "bytes": 21340,
+   "w": 320,
+   "h": 320
+  },
+  "moustache-seat.webp": {
+   "bytes": 58772,
+   "w": 480,
+   "h": 720
+  }
+ },
+ "groups": {
+  "look:beret": [
+   "beret-portrait.webp",
+   "beret-seat.webp"
+  ],
+  "look:brooch": [
+   "brooch-portrait.webp",
+   "brooch-seat.webp"
+  ],
+  "look:cravat": [
+   "cravat-portrait.webp",
+   "cravat-seat.webp"
+  ],
+  "look:glasses": [
+   "glasses-portrait.webp",
+   "glasses-seat.webp"
+  ],
+  "look:monocle": [
+   "monocle-portrait.webp",
+   "monocle-seat.webp"
+  ],
+  "look:moustache": [
+   "moustache-portrait.webp",
+   "moustache-seat.webp"
+  ]
+ }
+}
