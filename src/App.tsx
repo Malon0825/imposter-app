@@ -3027,6 +3027,29 @@ export default function App() {
           good: goodOutcome(o),
         }),
         onPeek: setPeeking,
+        removePlayer: confirmRemovePlayer,
+        drawPending:
+          !!view.cards?.active &&
+          view.phase === "roles" &&
+          !!view.cards.draw &&
+          view.cards.mine.hand.some((h) => h.new) &&
+          !view.cards.draw.ready.includes(view.my_id),
+        role: {
+          revealed,
+          seen: roleSeen === view.round_id,
+          reveal: () => {
+            if (document.hidden) return;
+            document.documentElement.removeAttribute("data-private-concealed");
+            revealRound.current = view.round_id;
+            setRevealed(true);
+          },
+          seeWord: () => setRoleSeen(view.round_id),
+          hide: () =>
+            void execute(async () => {
+              setRevealed(false);
+              if (!current.current?.paused) await act("role_ready");
+            }),
+        },
       };
       return <V2Game ctx={ctx} />;
     }

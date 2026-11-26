@@ -1,6 +1,6 @@
 # 2.0 development plan
 
-**Status:** plan for building the 2.0 look (branch `v2`). Done: M0, M1, M2, M3 build (gate pending). The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
+**Status:** plan for building the 2.0 look (branch `v2`). Done: M0, M1, M2, M3 build (gate pending), M4 build with current art. The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
 
 ## Decisions
 
@@ -71,6 +71,7 @@ Every milestone ends with tsc, Rust tests and the smokes for its area. Each gets
   - your review before going on
 
 ### M4 Round opening (needs A4, A5, A6)
+**Built 2026-11-26** (`src/v2/Opening.tsx`) with the current topic, rule and role pictures as stand-ins; 2.0 art drops in by name (`topic-<id>`, `rule-<id>`, `role-<id>`, `card-back`). The draw and round-rule takeover still use the existing components inside 2.0 frames.
 - Topic vote and topic chosen.
 - Round rule takeover.
 - Draw in the tray.

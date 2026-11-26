@@ -32,8 +32,20 @@ import { Table, type TablePlayer } from "./Table";
 import { seatOrder } from "./seats";
 import { lookArt, preloadLooks, useManifest } from "./art";
 import { isLook, type Look } from "./looks";
+import { Draw, Roles, RuleTakeover, TopicChosen, TopicVote } from "./Opening";
 
-export const V2_PHASES = new Set(["lobby", "discussion", "voting", "result_reveal"]);
+export const V2_PHASES = new Set([
+  "lobby",
+  "rule_reveal",
+  "topic_voting",
+  "topic_results",
+  "topic_chosen",
+  "draw",
+  "roles",
+  "discussion",
+  "voting",
+  "result_reveal",
+]);
 
 export interface V2Ctx {
   view: View;
@@ -71,6 +83,18 @@ export interface V2Ctx {
   outcome: (o: RoundOutcome, role?: CastRole | null) => { headline: string; stamp: string; good: boolean };
   /** True while the role seal is held: the app blocks screenshots. */
   onPeek: (peeking: boolean) => void;
+  removePlayer: (player: Player) => void;
+  /** Still reading a drawn card while the table has moved on to roles. */
+  drawPending: boolean;
+  /** The private role card: the app owns concealment (page hide, screenshots). */
+  role: {
+    revealed: boolean;
+    /** The role was shown; the word or hint comes next. */
+    seen: boolean;
+    reveal: () => void;
+    seeWord: () => void;
+    hide: () => void;
+  };
 }
 
 export function V2Game({ ctx }: { ctx: V2Ctx }) {
@@ -85,6 +109,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   };
   const topic = view.catalog.find((t) => t.id === view.topic_vote?.selected_topic)?.name;
   const round = `Round ${view.round_id}`;
+  const drawing = view.phase === "draw" || (view.phase === "roles" && ctx.drawPending);
   const label =
     view.phase === "lobby"
       ? `${view.name} · ${ctx.players.length} of 12`
@@ -92,11 +117,30 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         ? [round, topic, `Turn ${view.clue_turn || 1}`].filter(Boolean).join(" · ")
         : view.phase === "voting"
           ? `${round} · Voting`
-          : `${round} · Verdict`;
-  const seal = view.private_role && view.phase !== "lobby" ? <RoleSeal onPeek={peeking} /> : undefined;
+          : view.phase === "result_reveal"
+            ? `${round} · Verdict`
+            : drawing
+              ? `${round} · Draw`
+              : view.phase === "roles"
+                ? `${round} · Your role`
+                : view.phase === "rule_reveal"
+                  ? `${round} · Round rule`
+                  : `${round} · Topic`;
+  // The seal holds your role once you have seen it and readied.
+  const seal = view.private_role && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
   const screen =
     view.phase === "lobby" ? (
       <Lobby ctx={ctx} />
+    ) : drawing && view.cards ? (
+      <Draw ctx={ctx} />
+    ) : view.phase === "roles" ? (
+      <Roles ctx={ctx} />
+    ) : view.phase === "rule_reveal" ? (
+      <RuleTakeover ctx={ctx} />
+    ) : view.phase === "topic_voting" ? (
+      <TopicVote ctx={ctx} key={`${view.id}-${view.round_id}`} />
+    ) : view.phase === "topic_results" || view.phase === "topic_chosen" ? (
+      <TopicChosen ctx={ctx} />
     ) : view.phase === "discussion" ? (
       <Discussion ctx={ctx} />
     ) : view.phase === "voting" ? (
