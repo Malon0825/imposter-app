@@ -272,7 +272,7 @@ button.v2-seat-box {
   height: 56px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 var(--gutter);
 }
 .v2-topbar-label {
@@ -449,19 +449,19 @@ button.v2-seat-box {
   font: 500 12px/1.15 var(--font-body);
   opacity: 0.75;
 }
-.v2-tag.lime {
+.v2-tag.ring-lime {
   box-shadow:
     0 0 0 1.5px var(--ink),
     0 0 0 4px var(--lime),
     0 3px 8px rgba(0, 0, 0, 0.45);
 }
-.v2-tag.red {
+.v2-tag.ring-red {
   box-shadow:
     0 0 0 1.5px var(--ink),
     0 0 0 4px var(--stamp),
     0 3px 8px rgba(0, 0, 0, 0.45);
 }
-.v2-tag.grey {
+.v2-tag.ring-grey {
   opacity: 0.6;
 }
 .v2-order {
@@ -677,7 +677,7 @@ button.v2-seat-box {
   border-radius: 22px 22px 0 0;
   padding: 10px var(--gutter) calc(env(safe-area-inset-bottom) + 16px);
 }
-.v2-sheet.paper {
+.v2-sheet.v2-paper {
   background: #efe3c6;
   color: var(--ink);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
@@ -729,4 +729,249 @@ button.v2-seat-box {
   .v2-button {
     transition: none;
   }
+}
+
+/* ---------- In the app (Game.tsx) ---------- */
+
+.v2.v2-app {
+  /* Over the current app shell; its sheets and dialogs (z 30+) stay on top. */
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+.v2 h1,
+.v2 h2,
+.v2 p,
+.v2 ol {
+  margin: 0;
+}
+.v2 p {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.v2 b,
+.v2 strong {
+  /* The current app colours bold text lime; 2.0 text keeps its surface's ink. */
+  color: inherit;
+}
+.v2-hud-top {
+  bottom: auto;
+  z-index: 7;
+}
+.v2-hud-body {
+  padding-top: calc(env(safe-area-inset-top) + 56px);
+}
+.v2-connection {
+  margin: 0 var(--gutter);
+  font-size: 13px;
+}
+.v2-line {
+  font: 500 14px/1.35 var(--font-body);
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.v2-ink {
+  color: var(--ink);
+  text-shadow: none;
+}
+.v2-tip {
+  margin: 8px var(--gutter) 0;
+}
+.v2-stack {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.v2-slips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  justify-content: center;
+  align-content: center;
+  max-height: 100%;
+  overflow: hidden;
+}
+.v2-slips .v2-slip:nth-child(even) {
+  transform: rotate(1.5deg);
+}
+.v2-slip-button {
+  border: 0;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--cream);
+  font: 15px/1.25 var(--font-type);
+  outline: 2px dashed rgba(29, 23, 18, 0.35);
+  outline-offset: -6px;
+}
+.v2-slip-button:disabled {
+  opacity: 0.6;
+}
+.v2-modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1.5px var(--brass-lo);
+}
+.v2-modes button {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: 600 14px var(--font-display);
+  color: var(--cream);
+  background: none;
+  cursor: pointer;
+}
+.v2-modes button[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--lime);
+}
+.v2-card-top {
+  width: 44px;
+  height: 64px;
+  border-radius: 6px;
+  background: var(--felt-deep);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+.v2-card-top.playable {
+  box-shadow:
+    inset 0 0 0 2px var(--brass),
+    0 0 0 2px var(--lime);
+}
+.v2-peek {
+  display: grid;
+  place-items: center;
+  margin-top: 16px;
+  padding: 0 var(--gutter);
+}
+.v2-peek-side {
+  margin-top: 4px;
+  font: 600 15px var(--font-body);
+  color: var(--ink);
+}
+.v2-peek-word {
+  margin-top: 8px;
+  font: 500 18px var(--font-body);
+  color: var(--ink);
+}
+.v2-standings {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.v2-standings li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px var(--brass-lo);
+  font: 600 17px var(--font-body);
+}
+.v2-standings li.mine {
+  box-shadow: inset 0 0 0 2px var(--lime);
+}
+.v2-standings img,
+.v2-portrait-blank {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex: none;
+  background: #0e1a12;
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.v2-standings span {
+  flex: 1;
+}
+.v2-standings b {
+  font: 700 24px var(--font-display);
+}
+.v2-rules {
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  font: 500 16px/1.45 var(--font-body);
+}
+.v2-sheet-actions,
+.v2-drawer-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.v2-old {
+  /* Existing components (card plays, notes, ballot cards) inside the 2.0
+     screens until they are restyled. */
+  color: var(--cream);
+  font-size: 15px;
+}
+.v2-notes {
+  max-height: 18dvh;
+  overflow-y: auto;
+}
+.v2-notes:empty {
+  display: none;
+}
+.v2-verdict {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.v2-verdict-figure {
+  width: min(78%, 340px);
+  height: auto;
+  margin-bottom: -48px;
+}
+.v2-verdict .v2-clipping {
+  position: relative;
+  width: min(100%, 380px);
+}
+.v2-verdict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font: 700 20px var(--font-body);
+  color: var(--ink);
+}
+.v2-result {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 20px;
+  border-radius: 16px;
+  font: 700 18px var(--font-display);
+}
+.v2-result.good {
+  color: var(--ink);
+  background: var(--lime);
+}
+.v2-result.bad {
+  color: var(--cream);
+  background: var(--rare);
+}
+.v2-result span {
+  font: 700 26px var(--font-display);
+}
+.v2-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.v2-dot-lime {
+  background: var(--lime);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.v2-dot-red {
+  background: var(--stamp);
+  box-shadow: 0 0 0 1.5px var(--cream);
 }

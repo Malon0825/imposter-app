@@ -112,22 +112,34 @@ export function TopBar({
 /** Hold to peek at your role, let go to hide it. Space or Enter works the same. */
 export function RoleSeal({ onPeek, teach = false }: { onPeek: (peeking: boolean) => void; teach?: boolean }) {
   const held = useRef(false);
+  // The latest callback, so a re-render while held never cancels the peek.
+  const callback = useRef(onPeek);
+  callback.current = onPeek;
   const set = (on: boolean) => {
     if (held.current === on) return;
     held.current = on;
-    onPeek(on);
+    callback.current(on);
   };
-  useEffect(() => () => {
-    if (held.current) onPeek(false);
-  }, [onPeek]);
+  useEffect(
+    () => () => {
+      // Unmounting while held (a phase change) hides the role.
+      if (held.current) callback.current(false);
+    },
+    [],
+  );
   return (
     <button
       type="button"
       className={`v2-seal${teach ? " teach" : ""}`}
       aria-label="Hold to see your role"
       onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
         set(true);
+        try {
+          // Keeps the peek while the finger slides off the seal.
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* No capture for this pointer: letting go still hides it. */
+        }
       }}
       onPointerUp={() => set(false)}
       onPointerCancel={() => set(false)}
@@ -183,7 +195,7 @@ export function NameTag({
   order?: number;
 }) {
   return (
-    <span className={`v2-tag${ring ? ` ${ring}` : ""}`}>
+    <span className={`v2-tag${ring ? ` ring-${ring}` : ""}`}>
       {order !== undefined && <span className="v2-order">{order}</span>}
       <span>
         <b>{name}</b>
@@ -392,7 +404,7 @@ export function Sheet({
         <div className="v2-overlay" role="dialog" aria-modal="true">
           <Backdrop onClose={onClose} />
           <motion.section
-            className={`v2-sheet${paper ? " paper" : ""}`}
+            className={`v2-sheet${paper ? " v2-paper" : ""}`}
             initial={reduced ? false : { y: "100%" }}
             animate={{ y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: "100%" }}

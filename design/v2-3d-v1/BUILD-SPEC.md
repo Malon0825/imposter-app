@@ -40,8 +40,8 @@ The Table is built from layers, not one picture. Characters sit **between** the 
   1. **Standings** (trophy). Shown once the session has started.
   2. **Help** (?). Always.
   3. **Gear** (host only). Session settings in the lobby, round settings during a round.
-  4. **Pause** (host only, discussion only).
 - **Role seal:** a 48 pt brass seal with an eye, at the right end of the top bar from roles to results. Hold it to peek at your role; let go to hide it. A slight shake on first show teaches the gesture.
+- **Pause** is in the host's Settings drawer, not the top bar: four buttons and the seal leave the place label too little room on a 360 pt phone.
 - Nothing else goes in the top bar. Progress (votes in, players ready) goes on the stage.
 
 ### Headline

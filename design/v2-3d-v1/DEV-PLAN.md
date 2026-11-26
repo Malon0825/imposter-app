@@ -1,6 +1,6 @@
 # 2.0 development plan
 
-**Status:** plan for building the 2.0 look (branch `v2`). The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
+**Status:** plan for building the 2.0 look (branch `v2`). Done: M0, M1, M2, M3 build (gate pending). The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
 
 ## Decisions
 
@@ -62,6 +62,7 @@ Every milestone ends with tsc, Rust tests and the smokes for its area. Each gets
 - MECHANICS.md §1 and its "Last checked" line, a Rust test, README "Play".
 
 ### M3 Table vertical slice (needs A1, A2)
+**Built 2026-11-26** (`src/v2/Game.tsx`, behind `?ui=v2`). Not done yet: talk poses (A2 art), the timer ring, and the gate below.
 - Lobby, discussion and voting on the Table, with seats laid out for 3–12 players, pose swaps (listening → talking), name tags and the timer ring. Voting by tapping faces on the table, with bet chips.
 - The verdict takeover (caught / escaped).
 - **Gate:**

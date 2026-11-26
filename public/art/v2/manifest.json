@@ -31,6 +31,16 @@
    "w": 480,
    "h": 720
   },
+  "fx-confetti.webp": {
+   "bytes": 48360,
+   "w": 512,
+   "h": 512
+  },
+  "fx-dust.webp": {
+   "bytes": 2588,
+   "w": 128,
+   "h": 128
+  },
   "glasses-portrait.webp": {
    "bytes": 16512,
    "w": 320,
@@ -40,6 +50,71 @@
    "bytes": 46890,
    "w": 480,
    "h": 720
+  },
+  "hands-first-person.webp": {
+   "bytes": 42312,
+   "w": 1024,
+   "h": 683
+  },
+  "kit-chip.webp": {
+   "bytes": 26578,
+   "w": 512,
+   "h": 512
+  },
+  "kit-clipping.webp": {
+   "bytes": 41442,
+   "w": 768,
+   "h": 480
+  },
+  "kit-kraft-card.webp": {
+   "bytes": 94810,
+   "w": 768,
+   "h": 768
+  },
+  "kit-kraft-slip.webp": {
+   "bytes": 16300,
+   "w": 768,
+   "h": 192
+  },
+  "kit-leather.webp": {
+   "bytes": 4586,
+   "w": 512,
+   "h": 512
+  },
+  "kit-pedestal.webp": {
+   "bytes": 26996,
+   "w": 768,
+   "h": 384
+  },
+  "kit-plaque.webp": {
+   "bytes": 13748,
+   "w": 768,
+   "h": 192
+  },
+  "kit-ring.webp": {
+   "bytes": 24038,
+   "w": 512,
+   "h": 512
+  },
+  "kit-seal.webp": {
+   "bytes": 38178,
+   "w": 512,
+   "h": 512
+  },
+  "kit-stamp.webp": {
+   "bytes": 47460,
+   "w": 768,
+   "h": 320
+  },
+  "kit-tab.webp": {
+   "bytes": 14590,
+   "w": 512,
+   "h": 160
+  },
+  "kit-tray.webp": {
+   "bytes": 21654,
+   "w": 768,
+   "h": 192
   },
   "monocle-portrait.webp": {
    "bytes": 24150,
@@ -60,6 +135,31 @@
    "bytes": 58772,
    "w": 480,
    "h": 720
+  },
+  "prop-ashtray.webp": {
+   "bytes": 22908,
+   "w": 512,
+   "h": 512
+  },
+  "prop-chips.webp": {
+   "bytes": 36272,
+   "w": 512,
+   "h": 512
+  },
+  "room-back-blur.webp": {
+   "bytes": 1568,
+   "w": 219,
+   "h": 384
+  },
+  "room-back.webp": {
+   "bytes": 47472,
+   "w": 878,
+   "h": 1536
+  },
+  "room-table.webp": {
+   "bytes": 93524,
+   "w": 1024,
+   "h": 1024
   }
  },
  "groups": {
@@ -74,6 +174,28 @@
   "look:cravat": [
    "cravat-portrait.webp",
    "cravat-seat.webp"
+  ],
+  "table": [
+   "fx-confetti.webp",
+   "fx-dust.webp",
+   "hands-first-person.webp",
+   "kit-chip.webp",
+   "kit-clipping.webp",
+   "kit-kraft-card.webp",
+   "kit-kraft-slip.webp",
+   "kit-leather.webp",
+   "kit-pedestal.webp",
+   "kit-plaque.webp",
+   "kit-ring.webp",
+   "kit-seal.webp",
+   "kit-stamp.webp",
+   "kit-tab.webp",
+   "kit-tray.webp",
+   "prop-ashtray.webp",
+   "prop-chips.webp",
+   "room-back-blur.webp",
+   "room-back.webp",
+   "room-table.webp"
   ],
   "look:glasses": [
    "glasses-portrait.webp",

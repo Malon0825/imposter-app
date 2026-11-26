@@ -73,6 +73,8 @@ import {
   type Who,
 } from "./cards/Round";
 import { Art, BookingPhoto, CardBacks, Mugshot, Stamp, TopicEmblem, Type, cardArt } from "./theme";
+import { V2Game, V2_PHASES, type V2Ctx } from "./v2/Game";
+import { v2Enabled } from "./v2/flag";
 import {
   Confetti,
   DareArrow,
@@ -727,6 +729,9 @@ export default function App() {
   // Power cards: the hand sheet, the card sent with a vote, and the host's
   // OK to open the vote while a clue is still owed.
   const [handOpen, setHandOpen] = useState(false);
+  // 2.0 screens (?ui=v2) and their role seal, held to peek.
+  const [v2] = useState(v2Enabled);
+  const [peeking, setPeeking] = useState(false);
   // A new phase is a new screen: the hand closes rather than covering it.
   useEffect(() => setHandOpen(false), [view?.phase, view?.round_id]);
   const [ballotCard, setBallotCard] = useState<BallotCard | null>(null);
@@ -735,8 +740,8 @@ export default function App() {
   // block them at all, so this is the installed app only.
   useEffect(() => {
     if (native)
-      device(revealed || handOpen ? "secureScreen" : "allowScreenshots").catch(() => {});
-  }, [revealed, handOpen]);
+      device(revealed || handOpen || peeking ? "secureScreen" : "allowScreenshots").catch(() => {});
+  }, [revealed, handOpen, peeking]);
   const reviewRound = useRef<number | null>(null);
   const [qr, setQr] = useState("");
   const [showQr, setShowQr] = useState(false);
@@ -2946,6 +2951,85 @@ export default function App() {
           )}
         </>
       );
+    if (v2 && !reviewingCard && V2_PHASES.has(view.phase)) {
+      const ctx: V2Ctx = {
+        view,
+        players: activePlayers,
+        me,
+        busy,
+        send,
+        name: playerName,
+        who,
+        openHelp: help,
+        askLeave,
+        openHand: () => setHandOpen(true),
+        editClue,
+        hostSettings: view.is_host ? (
+          <div className="actions v2-settings">
+            <Button
+              kind="outline"
+              disabled={busy || view.score_session.started}
+              onClick={() => {
+                setTargetScore(view.score_session.target);
+                nav("session_setup");
+              }}
+            >
+              Points to win · {view.score_session.target}
+            </Button>
+            <Button
+              kind="outline"
+              onClick={() => {
+                setSelectedTopics(view.topics);
+                nav("topics");
+              }}
+            >
+              {view.deck_status?.reason ? "Enable more topics" : "Topics"}
+            </Button>
+            {view.phase === "lobby" && kickoffToggle}
+            {view.phase === "lobby" && <PowerCardsSwitch view={view} send={send} busy={busy} />}
+            {view.deck_status?.reason && <p className="muted center" role="status">{deckMessage}</p>}
+            <Button kind="outline" onClick={openRoundSettings}>
+              Session settings
+            </Button>
+            {qr && (
+              <Button kind="outline" onClick={() => setShowQr(true)}>
+                Show invitation
+              </Button>
+            )}
+          </div>
+        ) : null,
+        connection: connectionStatus,
+        confirmOpenVote,
+        setConfirmOpenVote,
+        ballot: {
+          vote,
+          setVote,
+          bet,
+          setBet: (stake) => {
+            playSound("chip");
+            setBet(stake);
+          },
+          accomplice: accomplicePick,
+          setAccomplice: setAccomplicePick,
+          decoy: decoyPick,
+          setDecoy: setDecoyPick,
+          card: ballotCard,
+          setCard: setBallotCard,
+          lock: (value) =>
+            execute(async () => {
+              await act("vote", value, view.round_id);
+              playSound("seal");
+            }),
+        },
+        outcome: (o, role) => ({
+          headline: outcomeHeadline(o, role, baitDecoy(activePlayers.length)),
+          stamp: OUTCOME_STAMP[o],
+          good: goodOutcome(o),
+        }),
+        onPeek: setPeeking,
+      };
+      return <V2Game ctx={ctx} />;
+    }
     if (view.phase === "rule_reveal" && view.round_rule) {
       return (
         <>
