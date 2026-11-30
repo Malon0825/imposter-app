@@ -114,7 +114,7 @@ fn round_one_skips_the_draw_window_when_nobody_can_draw() {
 }
 
 #[test]
-fn drawing_costs_three_counts_a_paid_draw_and_deals_when_everyone_decided() {
+fn drawing_costs_two_has_no_session_limit_and_deals_when_everyone_decided() {
     let mut g = party();
     for p in &mut g.players {
         p.points = 5;
@@ -124,10 +124,12 @@ fn drawing_costs_three_counts_a_paid_draw_and_deals_when_everyone_decided() {
     act(&mut g, &host, "begin_round", Value::Null).unwrap();
     assert_eq!(g.phase, "draw");
     let [a, b] = [ids(&g)[2].clone(), ids(&g)[3].clone()];
+    // Paid draws used to stop at 4 a session; now only one per round.
+    g.cards.paid.insert(a.clone(), 10);
     act(&mut g, &a, "draw", Value::Null).unwrap();
-    assert_eq!(g.players[2].points, 2);
+    assert_eq!(g.players[2].points, 3);
     assert_eq!(g.cards.hands[&a].len(), 1);
-    assert_eq!(g.cards.paid[&a], 1);
+    assert_eq!(g.cards.paid[&a], 11);
     assert!(act(&mut g, &a, "draw", Value::Null).is_err(), "one draw per round");
     act(&mut g, &b, "skip_draw", Value::Null).unwrap();
     g.advance_reveals(Instant::now());
@@ -250,6 +252,7 @@ fn the_imposters_on_the_record_is_for_show_and_leaves_their_picks_free() {
     give(&mut g, &imp, "on-the-record");
     act(&mut g, &imp, "play_card", json!({"card": "on-the-record", "player_id": shown})).unwrap();
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     assert_eq!(g.view(&host)["cards"]["on_record"][0]["vote"], json!(shown));
     // Their real ballot still names whoever they think the accomplice is.
@@ -339,9 +342,11 @@ fn put_on_the_spot_asks_the_host_before_the_vote_and_a_clue_settles_it() {
     let [a, b] = [ids(&g)[2].clone(), ids(&g)[3].clone()];
     give(&mut g, &a, "put-on-the-spot");
     act(&mut g, &a, "play_card", json!({"card": "put-on-the-spot", "player_id": b})).unwrap();
+    g.round.vote_ready.extend(g.round.roster.clone());
     let err = act(&mut g, &host, "open_vote", Value::Null).unwrap_err();
     assert!(err.contains("owes a clue"), "{err}");
     act(&mut g, &host, "clue_given", json!(b)).unwrap();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     assert_eq!(g.phase, "voting");
 }
@@ -356,6 +361,7 @@ fn an_anonymous_tip_shows_only_once_the_vote_opens() {
     act(&mut g, &a, "play_card", json!({"card": "anonymous-tip", "player_id": imp})).unwrap();
     assert!(g.view(&imp)["cards"]["tips"].as_array().unwrap().is_empty());
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     assert_eq!(g.view(&imp)["cards"]["tips"], json!([imp]));
 }
@@ -368,6 +374,7 @@ fn heavy_vote_and_pocket_veto_change_the_count() {
     let imp = to_roles(&mut g);
     to_discussion(&mut g);
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let roster = g.round.roster.clone();
     let civilians: Vec<String> = roster.iter().filter(|p| **p != imp && g.round.cast.as_ref().unwrap().roles[*p] != Role::Accomplice).cloned().collect();
@@ -390,6 +397,7 @@ fn a_card_that_fails_rejects_the_whole_ballot() {
     let imp = to_roles(&mut g);
     to_discussion(&mut g);
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     give(&mut g, &imp, "heavy-vote");
     let mut v = ballot(&g, &imp, &ids(&g)[3]);
@@ -408,6 +416,7 @@ fn cold_feet_lets_an_early_voter_change_their_bet_once() {
     let imp = to_roles(&mut g);
     to_discussion(&mut g);
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let judge = role_of(&g, Role::Judge);
     give(&mut g, &judge, "cold-feet");
@@ -430,6 +439,7 @@ fn underdogs_may_bet_three_whatever_their_points() {
     let imp = to_roles(&mut g);
     to_discussion(&mut g);
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let u = role_of(&g, Role::Judge);
     assert!(g.round.cards.underdogs.contains(&u));
@@ -449,6 +459,7 @@ fn card_awards_land_in_the_score_breakdown() {
     give(&mut g, &judge, "on-the-record");
     act(&mut g, &judge, "play_card", json!({"card": "on-the-record", "player_id": imp})).unwrap();
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let other = ballot(&g, &judge, &host);
     assert!(act(&mut g, &judge, "vote", other).is_err(), "the vote is on the record");
@@ -472,6 +483,7 @@ fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     to_discussion(&mut g);
     give(&mut g, &imp, "last-word");
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let acc = role_of(&g, Role::Accomplice);
     vote_all(&mut g, |id| if id == imp || id == acc { host.clone() } else { imp.clone() });
@@ -494,6 +506,7 @@ fn a_last_word_that_runs_out_of_time_counts_as_wrong() {
     to_discussion(&mut g);
     give(&mut g, &imp, "last-word");
     let host = g.host.clone();
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(&mut g, &host, "open_vote", Value::Null).unwrap();
     let acc = role_of(&g, Role::Accomplice);
     vote_all(&mut g, |id| if id == imp || id == acc { host.clone() } else { imp.clone() });
@@ -523,4 +536,31 @@ fn leaving_puts_a_hand_back_in_the_deck() {
     give(&mut g, &a, &card);
     act(&mut g, &a, "leave", Value::Null).unwrap();
     assert_eq!(g.cards.deck.as_ref().unwrap().common.back(), Some(&card));
+}
+
+// ---------------------------------------------------------------- ready to vote
+
+#[test]
+fn the_host_opens_the_vote_only_when_every_connected_player_is_ready() {
+    let mut g = party();
+    to_roles(&mut g);
+    to_discussion(&mut g);
+    let host = g.host.clone();
+    let others: Vec<String> = g.round.roster.iter().filter(|id| **id != host).cloned().collect();
+    let err = act(&mut g, &host, "open_vote", Value::Null).unwrap_err();
+    assert!(err.starts_with("Waiting for "), "{err}");
+    assert_eq!(g.view(&host)["vote_ready"]["waiting_ids"].as_array().unwrap().len(), others.len(), "the host never waits on themselves");
+    for id in &others[1..] {
+        act(&mut g, id, "vote_ready", json!(true)).unwrap();
+    }
+    // A player can take it back.
+    act(&mut g, &others[1], "vote_ready", json!(false)).unwrap();
+    assert_eq!(g.view(&host)["vote_ready"]["waiting_ids"], json!([others[0], others[1]]));
+    act(&mut g, &others[1], "vote_ready", json!(true)).unwrap();
+    assert!(act(&mut g, &host, "open_vote", Value::Null).is_err(), "one player still reading");
+    act(&mut g, &others[0], "vote_ready", json!(true)).unwrap();
+    assert_eq!(g.view(&host)["vote_ready"]["waiting_ids"], json!([]));
+    act(&mut g, &host, "open_vote", Value::Null).unwrap();
+    assert_eq!(g.phase, "voting");
+    assert!(act(&mut g, &others[1], "vote_ready", json!(true)).is_err(), "only during discussion");
 }

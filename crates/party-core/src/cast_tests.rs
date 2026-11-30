@@ -36,6 +36,7 @@ fn deal(g: &mut Game) {
     for id in g.round.roster.clone() {
         act(g, &id, "role_ready", Value::Null).unwrap();
     }
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(g, &host, "open_vote", Value::Null).unwrap();
 }
 fn who(g: &Game, role: Role) -> String {
@@ -543,6 +544,7 @@ fn random_sessions_run_to_a_winner_at_every_size() {
                 for id in g.round.roster.clone() {
                     act(&mut g, &id, "role_ready", Value::Null).unwrap();
                 }
+                g.round.vote_ready.extend(g.round.roster.clone());
                 act(&mut g, &host, "open_vote", Value::Null).unwrap();
             }
         }

@@ -130,7 +130,7 @@ pub struct Host {
     shutdown: axum_server::Handle,
     web: Option<web::WebHost>,
 }
-const GAMEPLAY_VERSION: &str = "power-cards-v1";
+const GAMEPLAY_VERSION: &str = "power-cards-ready-vote";
 const UPDATE_GUEST: &str =
     "Update Imposter to join this party, or open the invitation in your browser.";
 
@@ -721,7 +721,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(outdated.status(), StatusCode::BAD_REQUEST);
-        // A native client without the gameplay header cannot join or act either.
+        // A 1.3.2 client can neither join nor act in a ready-gated game.
         let client = Invitation::parse(&invitation).unwrap().client().unwrap();
         for (route, body) in [
             ("join", json!({"admission":host.invitation.admission,"name":"Old"})),
@@ -729,6 +729,7 @@ mod tests {
         ] {
             let refused = client
                 .post(format!("{}{route}", host.invitation.endpoint))
+                .header("X-Imposter-Gameplay", "power-cards-v1")
                 .bearer_auth(&host.token)
                 .json(&body)
                 .send()

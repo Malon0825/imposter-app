@@ -648,8 +648,9 @@ async fn resume(
 /// What a browser guest may send. Everything else (start, settings, deal
 /// now, pausing) belongs to the host app. The engine still checks that each
 /// action is this player's to take.
-const GUEST_ACTIONS: [&str; 17] = [
+const GUEST_ACTIONS: [&str; 18] = [
     "ready",
+    "vote_ready",
     "topic_vote",
     "role_ready",
     "clue",
@@ -953,6 +954,8 @@ mod tests {
                 game.apply(&actor, &command(1, "role_ready", Value::Null))
                     .unwrap();
             }
+            let roster = game.round.roster.clone();
+            game.round.vote_ready.extend(roster);
             game.apply(&host.player_id, &command(1, "open_vote", Value::Null))
                 .unwrap();
             game.apply(id, &command(1, "vote", json!(host.player_id)))
@@ -1387,6 +1390,14 @@ mod tests {
             .unwrap();
         native
             .send(command(round, "role_ready", Value::Null))
+            .await
+            .unwrap();
+        // Every player taps Ready to vote; browser guests send it over HTTP.
+        for (p, c) in browsers.iter().zip(&controllers) {
+            web_action(&client, &invite, p, c, command(round, "vote_ready", json!(true))).await;
+        }
+        native
+            .send(command(round, "vote_ready", json!(true)))
             .await
             .unwrap();
         host.send(command(round, "open_vote", Value::Null))

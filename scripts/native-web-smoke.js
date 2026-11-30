@@ -103,6 +103,8 @@ async function smokeInstalledHost(page) {
       .click();
   }
   assert(imposter, "No imposter identified");
+  await call("native-action", { kind: "vote_ready", value: true });
+  for (const g of guests) await g.page.getByRole("button", { name: "Ready to vote", exact: true }).click();
   const voting = await call("host-action", { kind: "open_vote" });
   for (const who of ["host", "native"]) {
     const id = who === "host" ? info.host : info.native;

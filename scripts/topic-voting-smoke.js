@@ -301,6 +301,8 @@ async function topicVotingSmoke(page) {
       "Imposter received secret word",
     );
     for (const s of [host, ...natives]) await act(s, "role_ready");
+    for (const s of natives) await act(s, "vote_ready", true);
+    for (const g of guests) await g.page.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
     // From five players the imposter names their crew and the Detective names
     // the accomplice alongside the suspect.

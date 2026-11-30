@@ -85,6 +85,9 @@ pub struct Round {
     /// The round's speaking order, starting player first.
     pub order: Vec<String>,
     pub acknowledged: HashSet<String>,
+    /// Discussion: players who tapped Ready to vote. The host can open the
+    /// vote only when every connected player in the round is ready.
+    pub vote_ready: std::collections::BTreeSet<String>,
     pub original: BTreeMap<String, String>,
     pub stakes: BTreeMap<String, u32>,
     pub scores: BTreeMap<String, ScoreBreakdown>,
@@ -406,6 +409,18 @@ impl Game {
             self.pause_reason = None;
         }
     }
+    /// Connected players in the round who haven't tapped Ready to vote.
+    /// The host opens the vote, so they never wait on themselves; a player
+    /// who dropped or left doesn't hold the room up.
+    pub(crate) fn vote_waiting(&self) -> Vec<String> {
+        self.round
+            .roster
+            .iter()
+            .filter(|id| **id != self.host && !self.round.vote_ready.contains(*id))
+            .filter(|id| self.players.iter().any(|p| &p.id == *id && p.connected && !p.left))
+            .cloned()
+            .collect()
+    }
     fn require_host(&self, actor: &str) -> GameResult<()> {
         if actor == self.host {
             Ok(())
@@ -703,9 +718,28 @@ impl Game {
                     .checked_add(1)
                     .ok_or("Start a new round to continue.")?;
             }
+            "vote_ready" => {
+                self.require_phase(&["discussion"])?;
+                if !self.round.roster.iter().any(|id| id == actor) {
+                    return Err("You did not play in this round.".into());
+                }
+                if action.value.as_bool().unwrap_or(true) {
+                    self.round.vote_ready.insert(actor.into());
+                } else {
+                    self.round.vote_ready.remove(actor);
+                }
+            }
             "open_vote" => {
                 self.require_host(actor)?;
                 self.require_phase(&["discussion"])?;
+                let waiting = self.vote_waiting();
+                if !waiting.is_empty() {
+                    let names: Vec<&str> = waiting
+                        .iter()
+                        .filter_map(|id| self.players.iter().find(|p| &p.id == id).map(|p| p.name.as_str()))
+                        .collect();
+                    return Err(format!("Waiting for {} to be ready to vote.", names.join(", ")));
+                }
                 // Put on the Spot: an owed clue asks for the host's OK first.
                 let confirm = action.value.get("confirm").and_then(Value::as_bool).unwrap_or(false);
                 self.open_vote_cards(confirm)?;
@@ -1759,8 +1793,10 @@ impl Game {
           "cards":self.cards_view(actor, results),
           "clue_turn":self.round.clue_turn,"clues":self.round.clues.iter().flat_map(|(player_id, turns)| turns.iter().map(move |(turn, text)| json!({"player_id":player_id,"turn":turn,"text":text}))).collect::<Vec<_>>(),
           "performed":self.round.performed.iter().flat_map(|(player_id, turns)| turns.iter().map(move |turn| json!({"player_id":player_id,"turn":turn}))).collect::<Vec<_>>(),
-          "role_ready":self.round.acknowledged.contains(actor),"ready_count":self.round.acknowledged.len(),"starting_id":if self.phase=="discussion" {Some(&self.round.starting)}else{None},"speaking_order":if self.phase=="discussion" {Some(&self.round.order)}else{None},
-          "vote_count":votes.len(),"my_vote":votes.get(actor),"candidates":if self.phase=="runoff" {self.round.candidates.clone()}else{vec![]},
+          "role_ready":self.round.acknowledged.contains(actor),"ready_count":self.round.acknowledged.len(),
+          "role_ready_ids":if self.phase=="roles" {let mut ids: Vec<&String> = self.round.acknowledged.iter().collect(); ids.sort(); ids}else{vec![]},
+          "vote_ready":if self.phase=="discussion" {Some(json!({"mine":self.round.vote_ready.contains(actor),"ready_ids":self.round.vote_ready,"waiting_ids":self.vote_waiting()}))}else{None},"starting_id":if self.phase=="discussion" {Some(&self.round.starting)}else{None},"speaking_order":if self.phase=="discussion" {Some(&self.round.order)}else{None},
+          "vote_count":votes.len(),"voted_ids":votes.keys().collect::<Vec<_>>(),"my_vote":votes.get(actor),"candidates":if self.phase=="runoff" {self.round.candidates.clone()}else{vec![]},
           "result":if results {Some(json!({"imposter_id":self.round.imposter,"word":self.round.word,"definition":self.round.definition,"accused_id":self.round.accused,"escaped":self.round.accused.as_ref()!=Some(&self.round.imposter),"my_vote":self.round.original.get(actor),"earned":me.map(|p|p.earned).unwrap_or(0),"was_imposter":actor==self.round.imposter,"last_word":self.round.cards.last_word_right,"report_penalty":self.round.scores.get(actor).map(|s|s.penalty).unwrap_or(0),"report_round":self.round.report_penalties.get(actor),"score":self.round.scores.get(actor),"imposter_bonus":self.round.scores.get(&self.round.imposter).map(|s|s.bluff).unwrap_or(0),"outcomes":outcomes,
             "cast":self.round.cast.as_ref().map(|c| json!({"roles":c.roles,"decoy_word":c.decoy_word,"my_role":c.roles.get(actor),
               "bait_decoy":facts.bait_decoy,"decoy_voted":facts.decoy_voted,
@@ -2215,6 +2251,7 @@ mod tests {
             action(&mut game, &host, "next_clue_turn", json!(1)).unwrap();
             assert_eq!(game.round.rule, Some(wanted));
             assert_eq!(game.deck.deals.len(), 1);
+            game.round.vote_ready.extend(game.round.roster.clone());
             action(&mut game, &host, "open_vote", Value::Null).unwrap();
             assert!(action(
                 &mut game,
@@ -2320,6 +2357,7 @@ mod tests {
         g.connection(&ids[1], false);
         g.connection(&ids[1], true);
         assert_eq!(g.view(&ids[1])["clues"], history);
+        g.round.vote_ready.extend(g.round.roster.clone());
         action(&mut g, &host, "open_vote", Value::Null).unwrap();
         assert_eq!(g.view(&host)["clues"], history);
         assert!(action(

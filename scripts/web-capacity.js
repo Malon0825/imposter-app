@@ -101,6 +101,7 @@ async function checkBrowserCapacity(page) {
       .click();
   }
   await act("role_ready");
+  for (const g of guests) await g.page.getByRole("button", { name: "Ready to vote", exact: true }).click();
   await act("open_vote");
   // Full Cast at twelve: the imposter names a crew, the Detective adds an
   // accomplice pick and cannot vote the player they cleared.
