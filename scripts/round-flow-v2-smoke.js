@@ -108,6 +108,7 @@ async function roundFlowSmoke(hostPage) {
       await button(player.page, "Hide & ready").click();
     }
     assert(imposter, "No imposter role was shown");
+    for (const { page } of guests) await button(page, "Ready to vote").click();
     await button(hostPage, "Open voting").click();
     // The Judge breaks a tie toward the imposter, so seat them where their
     // ballot misses: last, voting with the other civilian on the same suspect.

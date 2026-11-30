@@ -41,7 +41,7 @@ async function powerCardsSmoke(hostPage) {
     for (const name of names.slice(1)) sessions.push(await call("join", { invitation: host.credentials.native_invitation, player: name }));
     const pages = [];
     for (const session of sessions) {
-      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
       contexts.push(context);
       const page = await context.newPage();
       await page.goto(origin);
@@ -71,7 +71,7 @@ async function powerCardsSmoke(hostPage) {
     }));
     await Promise.all(pages.map((page) => page.getByRole("heading", { name: "Draw a power card?" }).waitFor({ timeout: 15000 })));
     await capture(hostTab, "01-draw-window");
-    await button(hostTab, "Draw · 3 points").click();
+    await button(hostTab, "Draw · 2 points").click();
     // The card spins out, lands, ignites and idles sealed before it can be tapped.
     await hostTab.locator(".pc-hint").waitFor({ timeout: 10000 });
     await capture(hostTab, "02-sealed");
@@ -154,7 +154,15 @@ async function powerCardsSmoke(hostPage) {
     await spotWatcher.locator(".pc-takeover").waitFor({ state: "detached", timeout: 6000 });
     assert((await spotWatcher.getByText(/is on the (civilian|Imposter’s) side/).count()) === 1, "Spotlight is public");
     checks.push("golden takeover");
+    assert(await button(hostTab, "Waiting for everyone").isDisabled(), "the host must wait for players");
+    for (const page of pages.slice(2)) await button(page, "Ready to vote").click();
+    await button(pages[1], "Ready to vote").click();
+    await button(pages[1], "Ready ✓ · Tap to undo").click();
+    assert(await button(hostTab, "Waiting for everyone").isDisabled(), "undo blocks the host again");
+    assert(await hostTab.locator(".waiting-on").getByText(names[1], { exact: true }).isVisible(), "the host sees who is waiting");
+    await button(pages[1], "Ready to vote").click();
     await button(hostTab, "Open voting").click();
+    checks.push("ready to vote, undo and name");
 
     // Ballot window: Cold Feet rides with the vote, then the bet changes once.
     const cold = pages[coldIdx];
@@ -210,6 +218,12 @@ async function powerCardsSmoke(hostPage) {
     await hostTab.waitForTimeout(3000);
     await hostTab.locator(".pc-replay").scrollIntoViewIfNeeded();
     await hostTab.screenshot({ path: `${out}/13-cards-this-round.png` });
+    const peek = hostTab.getByRole("dialog", { name: "Spotlight" });
+    await button(hostTab, "Read Spotlight").click();
+    await peek.getByText("Sa Filipino").waitFor();
+    assert(await peek.evaluate((sheet) => sheet.scrollWidth <= sheet.clientWidth + 1), "read card fits the 360px detail sheet");
+    await button(peek, "Close the card").click();
+    await peek.waitFor({ state: "hidden" });
     checks.push("cards this round");
 
     // Drink or Dare, then the standings with the Wanted poster.
@@ -234,6 +248,10 @@ async function powerCardsSmoke(hostPage) {
     await hostTab.locator(".pc-story").waitFor();
     await capture(hostTab, "15-story");
     assert((await hostTab.getByText("Golden moments").count()) === 1, "the story has the Golden moment");
+    await button(hostTab.locator(".pc-story"), "Spotlight").first().click();
+    await peek.getByText("Sa Filipino").waitFor();
+    await button(peek, "Back").click();
+    await peek.waitFor({ state: "hidden" });
     checks.push("story of the night");
     return { passed: true, checks };
   } catch (error) {

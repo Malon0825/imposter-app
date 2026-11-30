@@ -1,16 +1,53 @@
 // Power cards after the vote: card lines in your breakdown, the round's
 // cards turned face up one by one, the Bounty, the Wanted poster on the
 // standings, and the Story of the night at the end of a session.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence } from "motion/react";
+import { MotionSheet } from "../motion-ui";
 import { play as playSound } from "../sound";
 import { centre, EASE, flash, go, reducedMotion, sleep, sparks, stampSlam } from "./fx";
 import { Stamp, Type } from "../theme";
 import type { CardsView, PlayEffect, StoryPlay, View } from "../types";
-import { CardBack, CardFace } from "./Card";
+import { CardBack, CardDetailBody, CardFace } from "./Card";
 import { card } from "./catalog";
 import type { Who } from "./Round";
 
 const signed = (n: number) => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
+
+/** A played card, read up close: tap a card in the replay or the story. */
+function CardPeek({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const info = id ? card(id) : undefined;
+  // At the page root: results sit in an animated (transformed) screen.
+  return createPortal(
+    <AnimatePresence>
+      {info && (
+        <MotionSheet key="played-card" labelledBy="pc-peek-title" onDismiss={onClose} className="pc-hand-sheet case-sheet">
+          <button className="sheet-close icon-button" aria-label="Close the card" onClick={onClose}>
+            ×
+          </button>
+          <h2 id="pc-peek-title" className="sr-only">{info.name}</h2>
+          <CardDetailBody info={info} role={null} />
+          <div className="actions">
+            <button type="button" className="button text" onClick={onClose}>
+              Back
+            </button>
+          </div>
+        </MotionSheet>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+/** A card's name that opens it. */
+function CardName({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+  return (
+    <button type="button" className="pc-card-link" onClick={() => onOpen(id)}>
+      {card(id)?.name}
+    </button>
+  );
+}
 
 /** A card line in your own breakdown. */
 export function cardLineLabel(line: { card: string; from: string }, myId: string, who: Who) {
@@ -63,6 +100,7 @@ export function CardsReplay({ view, who }: { view: View; who: Who }) {
   const c = view.cards;
   const list = useRef<HTMLOListElement>(null);
   const skip = useRef(false);
+  const [peek, setPeek] = useState<string | null>(null);
   const plays = c?.active && c.plays.length && c.plays[0].card ? c.plays : null;
   // Dealt face down from the right, then each card flips, its outcome
   // slides in and its stamp slams with a jolt. A tap shows everything.
@@ -117,9 +155,12 @@ export function CardsReplay({ view, who }: { view: View; who: Who }) {
     }}>
       <Type>Power cards</Type>
       <h2 id="pc-replay-title">Cards this round</h2>
+      <p className="muted compact">Tap a card to read it.</p>
       <ol ref={list} className={reducedMotion() ? "instant" : ""}>
         {plays.map((p) => (
-          <li key={p.seq}>
+          <li key={p.seq} className="pc-replay-row" role="button" tabIndex={0} aria-label={`Read ${card(p.card!)?.name}`}
+            onClick={() => setPeek(p.card!)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPeek(p.card!); } }}>
             <div className="pc-replay-card">
               <CardFace id={p.card!} size="hand" width={64} state={p.cancelled ? "spent" : "plain"} />
               <div className="pc-replay-cover">
@@ -141,6 +182,7 @@ export function CardsReplay({ view, who }: { view: View; who: Who }) {
           </li>
         ))}
       </ol>
+      <CardPeek id={peek} onClose={() => setPeek(null)} />
     </section>
   );
 }
@@ -160,7 +202,7 @@ export function BountyNote({ view }: { view: View }) {
   return (
     <div className="pc-bounty clipping">
       <Type>Bounty</Type>
-      <span>The leader lost. <b>{signed(paid)}</b> to every Underdog.</span>
+      <span>The leader lost. <b>{signed(paid)}</b> to everyone else who didn’t lose.</span>
       <span ref={stamp} className="pc-paid-holder">
         <Stamp className="pc-paid">Paid</Stamp>
       </span>
@@ -181,7 +223,7 @@ export function WantedPoster({ view, who }: { view: View; who: Who }) {
         <span className="pc-wanted-title">Wanted</span>
         <b>{s.leaders.map((id) => who.name(id)).join(" & ")}</b>
         <small>{points} points{s.leaders.length > 1 ? " each" : ""}</small>
-        {s.bounty ? <Stamp className="pc-wanted-bounty">Bounty +{s.bounty}</Stamp> : <small>No Underdogs yet.</small>}
+        {s.bounty ? <Stamp className="pc-wanted-bounty">Bounty +{s.bounty}</Stamp> : null}
       </div>
     </div>
   );
@@ -222,6 +264,7 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
   const comeback = Object.entries(story?.comeback ?? {}).sort((a, b) => b[1] - a[1])[0];
   const winners = view.players.filter((p) => view.score_session.winner_ids.includes(p.id));
   const rounds = [...new Set(plays.map((p) => p.round))];
+  const [peek, setPeek] = useState<string | null>(null);
   return (
     <article className="paper pc-story">
       <header>
@@ -239,7 +282,7 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
             <h3>Golden moments</h3>
             {golden.map((p, i) => (
               <p key={i}>
-                <b>{who.name(p.player_id)}</b> played <b>{card(p.card)?.name}</b> in round {p.round}. {outcome(p, who)}
+                <b>{who.name(p.player_id)}</b> played <b><CardName id={p.card} onOpen={setPeek} /></b> in round {p.round}. {outcome(p, who)}
               </p>
             ))}
           </section>
@@ -248,7 +291,7 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
           <section>
             <h3>Biggest swing</h3>
             <p>
-              <b>{who.name(biggest.player_id)}</b>’s <b>{card(biggest.card)?.name}</b> moved {swing(biggest)} points. {outcome(biggest, who)}
+              <b>{who.name(biggest.player_id)}</b>’s <b><CardName id={biggest.card} onOpen={setPeek} /></b> moved {swing(biggest)} points. {outcome(biggest, who)}
             </p>
           </section>
         )}
@@ -278,13 +321,14 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
                 .filter((p) => p.round === r)
                 .map((p, i) => (
                   <p key={i}>
-                    <b>{who.name(p.player_id)}</b> · {card(p.card)?.name} ({p.real_tier}). {outcome(p, who)}
+                    <b>{who.name(p.player_id)}</b> · <CardName id={p.card} onOpen={setPeek} /> ({p.real_tier}). {outcome(p, who)}
                   </p>
                 ))}
             </div>
           ))}
         </section>
       </div>
+      <CardPeek id={peek} onClose={() => setPeek(null)} />
     </article>
   );
 }

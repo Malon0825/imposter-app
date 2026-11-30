@@ -92,7 +92,7 @@ async function cardsCapture(hostPage) {
       await Promise.all(pages.map((p) => p.getByRole("heading", { name: "Draw a power card?" }).waitFor({ timeout: 15000 })));
       await shot(hostTab, "02-draw-offer");
       // The host draws and lingers; Ben skips and waits; others skip later.
-      await button(hostTab, "Draw · 3 points").click();
+      await button(hostTab, "Draw · 2 points").click();
       await hostTab.locator(".pc-hint").waitFor({ timeout: 10000 });
       await shot(hostTab, "03-sealed", 400);
       await button(pages[1], "Skip").click();
@@ -168,6 +168,13 @@ async function cardsCapture(hostPage) {
       await pages[e].waitForTimeout(3200);
       await pages[a].waitForTimeout(500);
       await shot(hostTab, "14-discussion-notes", 3000);
+      for (const p of pages.slice(1)) {
+        // A player still reading their hand closes it first.
+        const close = p.getByRole("button", { name: "Close your cards" });
+        if (await close.count()) await close.click();
+        await p.locator(".sheet-scrim").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+        await button(p, "Ready to vote").click();
+      }
       await button(hostTab, "Open voting").click();
 
       // Ballot: Pocket Veto with a pick; Cold Feet then a bet change.

@@ -260,7 +260,7 @@ async function checkReconnect(page) {
       .waitFor();
     assert(
       await page
-        .getByRole("button", { name: "Open voting", exact: true })
+        .getByRole("button", { name: /^(Open voting|Waiting for everyone)$/ })
         .isDisabled(),
       "Voting could advance while a player was disconnected",
     );
@@ -274,6 +274,8 @@ async function checkReconnect(page) {
     await guest
       .getByRole("heading", { name: "Who sounds suspicious?", exact: true })
       .waitFor();
+    await act(native, "vote_ready", true);
+    for (const p of [guest, observer]) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
     await observer.locator(".ballot-row").filter({ hasText: "Sam" }).click();
     await observer

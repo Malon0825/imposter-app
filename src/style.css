@@ -4446,6 +4446,7 @@ img.topic-emblem { object-fit: contain; }
 .pc-table { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 10px 14px; }
 .pc-table li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); position: relative; }
 .pc-table .avatar { width: 36px; height: 36px; font-size: 13px; }
+.pc-table .pc-table-name { color: var(--ink, inherit); font-size: 12px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-table .pc-card.chip { position: absolute; right: -6px; top: 18px; --w: 16px; }
 .pc-draw-reveal { display: flex; flex-direction: column; align-items: center; flex: 1; text-align: center; }
 .pc-draw-reveal > .type { margin-top: 4px; }
@@ -4540,9 +4541,10 @@ img.topic-emblem { object-fit: contain; }
 .pc-detail-fx { text-align: center; font-size: 17px; margin: 6px 0 10px; }
 .pc-tag { margin: 6px 0 10px; display: grid; gap: 4px; }
 .pc-tag span { font-size: 15px; line-height: 1.4; }
-.pc-roles { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.pc-roles { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .pc-roles li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.pc-roles img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; object-position: center 18%; border: 2px solid #4a544c; background: #2a2620; }
+.pc-roles li b { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.pc-roles img { width: min(42px, 100%); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; object-position: center 18%; border: 2px solid #4a544c; background: #2a2620; }
 .pc-roles li.best img { border-color: var(--lime); }
 .pc-roles li:is(.worst, .cant) img { border-color: var(--terra); filter: grayscale(0.7) brightness(0.8); }
 .pc-roles li.you img { box-shadow: 0 0 0 3px var(--file), 0 0 0 5px var(--ink); }
@@ -4651,6 +4653,12 @@ img.topic-emblem { object-fit: contain; }
 .pc-replay-who small { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .pc-replay-who small.golden { color: var(--gold); }
 .pc-replay-who small.rare { color: var(--foil-a); }
+.pc-replay h2 + .compact { margin: -6px 0 10px; font-size: 13px; }
+.pc-replay-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pc-replay-row:active { transform: scale(0.99); }
+.pc-replay-row:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.pc-card-link { all: unset; cursor: pointer; font: inherit; color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.pc-card-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 3px; }
 .pc-replay-name { font-family: Anton, sans-serif; text-transform: uppercase; letter-spacing: 0.3px; font-size: 18px; }
 .pc-replay-what { font-size: 14px; color: var(--muted); }
 .pc-replay li > .stamp { position: absolute; right: 10px; top: 8px; font-size: 10px; background: #1c211ee6; }
@@ -4819,3 +4827,7 @@ img.topic-emblem { object-fit: contain; }
 .pc-detail-fil { display: grid; gap: 2px; justify-items: center; text-align: center; margin: 4px auto 10px; max-width: 34ch; }
 .pc-detail-fil .type { font-size: 11px; color: var(--muted); }
 .pc-detail-fil .pc-detail-fx { margin: 0; }
+
+/* Waiting screens: who the room is still waiting for, by name. */
+.waiting-on { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; }
+.waiting-on b { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -185,8 +185,7 @@ impl Game {
         if self.round.cards.underdogs.contains(id) {
             return Some(0);
         }
-        let paid = self.cards.paid.get(id).copied().unwrap_or(0);
-        (paid < cards::PAID_DRAWS && self.points_of(id) >= cards::PRICE).then_some(cards::PRICE)
+        (self.points_of(id) >= cards::PRICE).then_some(cards::PRICE)
     }
 
     /// Draws a card into a hand at this player's odds; returns its id.
@@ -790,7 +789,7 @@ impl Game {
         let scores: BTreeMap<String, i32> = self.players.iter().filter(|p| !p.left).map(|p| (p.id.clone(), p.points)).collect();
         let leaders = cards::leaders(&scores);
         let underdogs = cards::underdogs(&scores, self.target_score, self.cards.rounds + 1);
-        json!({"leaders": leaders, "underdogs": underdogs, "bounty": (!underdogs.is_empty()).then(|| self.cards.bounty.current(&leaders))})
+        json!({"leaders": leaders, "underdogs": underdogs, "bounty": (!leaders.is_empty()).then(|| self.cards.bounty.current(&leaders))})
     }
 
     /// What this phone sees of power cards. Hands, odds and private reads go
@@ -868,11 +867,10 @@ impl Game {
             "hand_counts": hand_counts,
             "underdogs": r.underdogs,
             "leaders": r.leaders,
-            "bounty": (!r.underdogs.is_empty()).then(|| self.cards.bounty.current(&r.leaders)),
+            "bounty": (!r.leaders.is_empty()).then(|| self.cards.bounty.current(&r.leaders)),
             "mine": {
                 "hand": hand,
                 "golden_chance": self.chance(actor),
-                "paid_draws_left": cards::PAID_DRAWS.saturating_sub(self.cards.paid.get(actor).copied().unwrap_or(0)),
                 "price": self.draw_price(actor),
                 "decided": r.decided.contains_key(actor),
                 "played": mine.map(|p| json!({"seq": p.play.seq, "card": p.play.card, "cancelled": p.play.cancelled, "verdict": p.verdict, "read": p.read})),

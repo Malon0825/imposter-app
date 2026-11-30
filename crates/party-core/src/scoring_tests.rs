@@ -38,6 +38,7 @@ fn play_to_vote(g: &mut Game) {
     for id in g.round.roster.clone() {
         act(g, &id, "role_ready", Value::Null).unwrap();
     }
+    g.round.vote_ready.extend(g.round.roster.clone());
     act(g, &host, "open_vote", Value::Null).unwrap();
     // Deterministic roles for flow tests; production still uses the weighted
     // deal, tested on its own across all supported sizes.

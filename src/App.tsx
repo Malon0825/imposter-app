@@ -188,6 +188,19 @@ function Avatar({
 function Cards({ className = "" }: { className?: string }) {
   return <CardBacks className={`cards-art ${className}`} />;
 }
+/** Who a waiting screen is still waiting for, by name. */
+function WaitingOn({ names, label = "Waiting for:" }: { names: string[]; label?: string }) {
+  if (!names.length) return null;
+  return (
+    <p className="waiting-on" role="status">
+      <span className="muted">{label}</span>
+      {names.map((n, i) => (
+        <b key={i}>{n}</b>
+      ))}
+    </p>
+  );
+}
+
 function Button({
   children,
   onClick,
@@ -2191,6 +2204,7 @@ export default function App() {
                     "Join the same Wi-Fi and be in the same room.",
                     "Check your private role. Civilians see the word. The imposter gets a hint.",
                     "Give clues. Classic uses spoken clues. Act It uses silent movements without spelling or mouthing words. Sound Only uses sounds you make yourself, with no words, lyrics, gestures, or recordings. Talk normally when you discuss suspicions.",
+                    "When you're done talking and reading your cards, tap Ready to vote. The host can open voting only once everyone is ready.",
                     "Vote in secret. Everyone votes at the same time.",
                   ],
                 ],
@@ -2215,7 +2229,7 @@ export default function App() {
                   "Power cards",
                   "Draw before roles. One card per round. Golden cards change everything.",
                   [
-                    "With 6 or more players and power cards on, everyone may draw or skip before roles, with no timer: when you're done you go on to your role. A draw costs 3 points; Underdogs draw free. Up to 4 paid draws a session.",
+                    "With 6 or more players and power cards on, everyone may draw or skip before roles, with no timer: when you're done you go on to your role. A draw costs 2 points; Underdogs draw free. One draw per round, with no limit per session.",
                     "Everyone sees who drew. When you play a card, everyone sees your name and its tier, never which card.",
                     "Play one active card per round, in its window: when you see your role, during the discussion, or on your ballot. Passive cards go off on their own if you played no active.",
                     "When two cards clash, Golden beats Rare and Rare beats Common. Same tier: the first one played wins.",
@@ -2223,10 +2237,10 @@ export default function App() {
                 ],
                 [
                   "Underdogs & Bounty",
-                  "Fall behind and draws are free. Take down the leader for the Bounty.",
+                  "Fall behind and draws are free. When the leader slips, the Bounty pays.",
                   [
                     "From round 3, anyone a third of the target or more behind the leader is an Underdog: free draws, bets up to 3 whatever your points, and +1 on a winning bet. Lose a bet you couldn’t cover and you go to Drink or Dare.",
-                    "When the leader loses a round, every Underdog gets the Bounty: +1, growing by 1 each round the leader survives, up to +3.",
+                    "When a leader loses a round, every non-leader who didn't lose gets the Bounty: +1, growing by 1 each round the leader survives, up to +3.",
                   ],
                 ],
                 [
@@ -3227,6 +3241,7 @@ export default function App() {
                   count={activePlayers.length}
                   filled={view.ready_count}
                 />
+                <WaitingOn names={activePlayers.filter((p) => view.role_ready_ids && !view.role_ready_ids.includes(p.id)).map((p) => p.name)} />
               </div>
               {footer(
                 <p className="muted center">
@@ -3423,8 +3438,11 @@ export default function App() {
                     {view.cards.owed.map(playerName).join(", ")} still owes a clue.
                   </p>
                 )}
+                {!!view.vote_ready?.waiting_ids.length && (
+                  <WaitingOn label="Not ready to vote:" names={view.vote_ready.waiting_ids.map(playerName)} />
+                )}
                 <Button
-                  disabled={busy || view.paused}
+                  disabled={busy || view.paused || !!view.vote_ready?.waiting_ids.length}
                   onClick={() => {
                     // Put on the Spot: an owed clue asks the host once.
                     if (view.cards?.owed.length && !confirmOpenVote) {
@@ -3434,7 +3452,9 @@ export default function App() {
                     send("open_vote", view.cards?.owed.length ? { confirm: true } : null);
                   }}
                 >
-                  {confirmOpenVote && view.cards?.owed.length ? "Open voting anyway" : "Open voting"}
+                  {view.vote_ready?.waiting_ids.length
+                    ? "Waiting for everyone"
+                    : confirmOpenVote && view.cards?.owed.length ? "Open voting anyway" : "Open voting"}
                 </Button>
                 <div className="round-secondary-actions">
                   <Button
@@ -3450,9 +3470,23 @@ export default function App() {
                 </div>
               </>
             ) : (
-              <p className="muted center">
-                {playerName(view.host_id)} will open voting when you’re ready.
-              </p>
+              <>
+                {!!view.vote_ready?.waiting_ids.length && (
+                  <WaitingOn label="Not ready to vote:" names={view.vote_ready.waiting_ids.filter((id) => id !== view.my_id).map(playerName)} />
+                )}
+                <Button
+                  kind={view.vote_ready?.mine ? "outline" : undefined}
+                  disabled={busy || view.paused}
+                  onClick={() => send("vote_ready", !view.vote_ready?.mine)}
+                >
+                  {view.vote_ready?.mine ? "Ready ✓ · Tap to undo" : "Ready to vote"}
+                </Button>
+                <p className="muted center compact">
+                  {view.vote_ready?.mine
+                    ? `${playerName(view.host_id)} opens voting once everyone is ready.`
+                    : "Done reading your cards? Tap when you’re ready."}
+                </p>
+              </>
             ),
           )}
         </>
@@ -3531,6 +3565,7 @@ export default function App() {
                   filled={view.vote_count}
                   linked
                 />
+                <WaitingOn names={activePlayers.filter((p) => view.voted_ids && !view.voted_ids.includes(p.id)).map((p) => p.name)} />
                 {/* Cold Feet sits in view, not below the fold under the envelope. */}
                 <ColdFeet view={view} send={send} busy={busy} />
               </div>

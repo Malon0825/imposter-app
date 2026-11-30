@@ -252,6 +252,9 @@ async function smokeBrowserGuests(page) {
     }
     await act(host, "role_ready");
     await act(native, "role_ready");
+    // Every player taps Ready to vote before the host can open the ballot.
+    await act(native, "vote_ready", true);
+    for (const g of guests) await g.page.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
     const imposters = views.filter((v) => v.private_role?.imposter);
     assert(imposters.length === 1, "Mixed clients disagree about the imposter");

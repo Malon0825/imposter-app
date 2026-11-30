@@ -160,7 +160,7 @@ fn the_bounty_grows_while_the_leader_survives_and_resets_after_paying() {
     assert_eq!((paid, next.value), (3, 1));
     // A new leader starts the Bounty over.
     assert_eq!(b.current(&set(&["z"])), 1);
-    // No Underdogs: nothing to pay, nothing reset.
+    // Nobody to pay: nothing paid, nothing reset.
     let (paid, next) = b.settle(&lead, true, false);
     assert_eq!((paid, next.value), (0, 3));
 }
@@ -388,17 +388,17 @@ fn second_opinion_saves_the_read_but_not_the_bet() {
 }
 
 #[test]
-fn double_or_nothing_doubles_the_bet_and_the_underdog_bonus_comes_after() {
+fn double_down_doubles_a_winning_bet_only_and_the_underdog_bonus_comes_after() {
     let seats = seats_with(&[("g", Role::Gambler, 3, 3, Some("imp")), ("l", Role::Gambler, 9, 3, Some("x"))]);
     let plays = [play(1, "g", "double-or-nothing", None), play(2, "l", "double-or-nothing", None)];
     let out = settle_simple(&seats, &plays);
-    assert_eq!((out.scores["g"].award.bet, out.scores["l"].award.bet), (10, -6));
+    assert_eq!((out.scores["g"].award.bet, out.scores["l"].award.bet), (10, -3), "a lost bet costs the usual");
     let c = Ctx { underdogs: set(&["g"]), ..Default::default() };
     assert_eq!(settle_with(&seats, &plays, &c).scores["g"].award.bet, 11);
 }
 
 #[test]
-fn midas_touch_triples_gains_only() {
+fn midas_touch_triples_gains_and_a_lost_bet_costs_nothing() {
     let best = Ctx {
         facts: Facts { escaped: true, perfect_bluff: true, pair_named: true, decoy_caught: true, ..Default::default() },
         accused: Some(s("x")),
@@ -409,29 +409,39 @@ fn midas_touch_triples_gains_only() {
     assert_eq!(settle_with(&seats, &plays, &best).scores["imp"].total(), 24);
     let under = Ctx { underdogs: set(&["imp"]), ..best };
     assert_eq!(settle_with(&seats, &plays, &under).scores["imp"].total(), 27);
-    // Losses stay at their normal value.
-    assert_eq!(settle_simple(&seats, &plays).scores["imp"].total(), -3);
+    // Caught with a 3 bet: the bet costs nothing.
+    let sc = settle_simple(&seats, &plays).scores["imp"].clone();
+    assert_eq!((sc.award.bet, sc.total()), (0, 0));
 }
 
 #[test]
-fn golden_pardon_turns_a_loss_into_plus_five_and_the_bet_still_settles() {
+fn golden_pardon_turns_a_loss_into_plus_five_and_the_bet_costs_nothing() {
     let seats = seats_with(&[("imp", Role::Imposter, 9, 3, Some("x"))]);
     let out = settle_simple(&seats, &[play(1, "imp", "golden-pardon", None)]);
     let sc = &out.scores["imp"];
-    assert_eq!((sc.total(), sc.lost), (2, false));
+    assert_eq!((sc.award.bet, sc.total(), sc.lost), (0, 5, false));
     // No loss, no pardon.
     let out = settle_with(&seats, &[play(1, "imp", "golden-pardon", None)], &escaped());
     assert_eq!(out.scores["imp"].cards(), 0);
 }
 
 #[test]
-fn turncoat_scores_four_on_an_escape_and_drinks_if_the_imposter_is_caught() {
-    let seats = seats_with(&[("t", Role::Detective, 5, 2, Some("x"))]);
-    let plays = [play(1, "t", "turncoat", None)];
-    let sc = settle_with(&seats, &plays, &escaped()).scores["t"].clone();
+fn turncoat_scores_four_on_an_escape_and_uses_the_dealt_role_if_caught() {
+    let seats = seats_with(&[
+        ("t", Role::Detective, 5, 2, Some("x")),
+        ("g", Role::Gambler, 5, 2, Some("imp")),
+    ]);
+    let plays = [play(1, "t", "turncoat", None), play(2, "g", "turncoat", None)];
+    let escape = settle_with(&seats, &plays, &escaped());
+    let sc = &escape.scores["t"];
     assert_eq!((sc.award.base, sc.award.bet, sc.lost), (4, 2, false));
-    let sc = settle_simple(&seats, &plays).scores["t"].clone();
-    assert_eq!((sc.total(), sc.lost), (-2, true));
+    let with_card = settle_simple(&seats, &plays);
+    let normal = settle_simple(&seats, &[]);
+    for id in ["t", "g"] {
+        let sc = &with_card.scores[id];
+        let expected = &normal.scores[id];
+        assert_eq!((sc.total(), sc.award.bet, sc.lost), (expected.total(), expected.award.bet, expected.lost));
+    }
 }
 
 #[test]
@@ -457,17 +467,14 @@ fn shadow_copies_its_marks_positive_total_including_card_awards() {
 }
 
 #[test]
-fn robin_hood_takes_five_from_every_leader() {
-    let seats = seats_with(&[("r", Role::Gambler, 2, 0, None), ("l1", Role::Judge, 12, 0, None), ("l2", Role::Decoy, 12, 0, None), ("u", Role::Gambler, 1, 0, None)]);
+fn robin_hood_takes_a_third_of_every_leaders_points_for_you() {
+    let seats = seats_with(&[("r", Role::Gambler, 2, 0, None), ("l1", Role::Judge, 12, 0, None), ("l2", Role::Decoy, 14, 0, None), ("u", Role::Gambler, 1, 0, None)]);
     let plays = [play(1, "r", "robin-hood", None)];
     let c = Ctx { leaders: set(&["l1", "l2"]), underdogs: set(&["r", "u"]), ..Default::default() };
     let out = settle_with(&seats, &plays, &c);
     let rh = |id: &str| out.scores[id].lines.iter().filter(|l| l.card == "robin-hood").map(|l| l.points).sum::<i32>();
-    assert_eq!((rh("l1"), rh("l2"), rh("u"), rh("r")), (-5, -5, 2, 2));
-    // No Underdogs: the five go to whoever played it.
-    let c = Ctx { leaders: set(&["l1"]), ..Default::default() };
-    let out = settle_with(&seats, &plays, &c);
-    assert_eq!(out.scores["r"].lines.iter().map(|l| l.points).sum::<i32>(), 5);
+    // 12 / 3 = 4 and 14 / 3 = 4 (rounded down); Underdogs get nothing.
+    assert_eq!((rh("l1"), rh("l2"), rh("u"), rh("r")), (-4, -4, 0, 8));
 }
 
 // ---------------------------------------------------------------- passives
@@ -554,15 +561,26 @@ fn cardboard_crown_breaks_a_tie_for_first() {
 // ---------------------------------------------------------------- comeback inside settlement
 
 #[test]
-fn an_underdog_who_loses_an_uncovered_bet_drinks_and_the_bounty_pays_when_the_leader_loses() {
-    let seats = seats_with(&[("u", Role::Gambler, 1, 3, Some("imp")), ("v", Role::Gambler, 0, 3, Some("x")), ("lead", Role::Judge, 12, 0, Some("x"))]);
+fn an_underdog_who_loses_an_uncovered_bet_drinks_and_the_bounty_pays_everyone_who_didnt_lose() {
+    let seats = seats_with(&[
+        ("u", Role::Gambler, 1, 3, Some("imp")),
+        ("v", Role::Gambler, 0, 3, Some("x")),
+        ("mid", Role::Decoy, 6, 1, Some("imp")),
+        ("lead", Role::Judge, 12, 0, Some("x")),
+    ]);
     let c = Ctx { underdogs: set(&["u", "v"]), leaders: set(&["lead"]), bounty: Bounty { leaders: set(&["lead"]), value: 2 }, ..Default::default() };
     let out = settle_with(&seats, &[], &c);
     assert_eq!(out.scores["u"].award.bet, 6, "Gambler top tier +5, +1 as an Underdog");
     assert!(out.scores["v"].lost, "lost a 3 bet with 0 points");
     assert!(out.leader_lost && out.bounty_paid == 2);
-    assert!(out.scores["u"].lines.contains(&Line { card: s("bounty"), from: s(""), points: 2 }));
+    let bounty = |id: &str| out.scores[id].lines.contains(&Line { card: s("bounty"), from: s(""), points: 2 });
+    assert!(bounty("u") && bounty("mid"), "an Underdog and a safe middle player who didn't lose");
+    assert!(!bounty("v") && !bounty("lead"), "not a player who lost, not the leader");
     assert_eq!(out.bounty_next.value, 1);
+    // Nobody outside the lead held on: nothing is paid and the Bounty stays.
+    let seats = seats_with(&[("v", Role::Gambler, 0, 0, Some("x")), ("lead", Role::Judge, 12, 0, Some("x"))]);
+    let out = settle_with(&seats, &[], &c);
+    assert_eq!((out.bounty_paid, out.bounty_next.value), (0, 2));
 }
 
 // ---------------------------------------------------------------- fuzz

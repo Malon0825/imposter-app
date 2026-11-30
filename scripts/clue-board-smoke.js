@@ -153,9 +153,9 @@ async function clueBoardSmoke(page) {
       .waitFor();
     assert(
       await page
-        .getByRole("button", { name: "Open voting", exact: true })
-        .isEnabled(),
-      "Optional clues block voting",
+        .getByRole("button", { name: "Waiting for everyone", exact: true })
+        .isDisabled(),
+      "Voting opened before everyone tapped Ready to vote",
     );
     await edit(page, "Add clue for turn 1", "Umbrella");
     let lost = false;
@@ -290,6 +290,9 @@ async function clueBoardSmoke(page) {
         !state.clues.some((c) => c.turn === 3),
       "Turn advance silently retargeted an open editor",
     );
+    // Optional clues never block voting; only Ready to vote does.
+    await act(native, "vote_ready", true);
+    for (const p of guests) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await guests[0]
       .getByRole("button", { name: "Add clue for turn 3", exact: true })
       .click();

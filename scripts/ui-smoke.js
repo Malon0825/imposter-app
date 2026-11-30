@@ -242,6 +242,7 @@ async function smokeGame(page) {
   const imp = await readRoles(1);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "output/playwright/discussion.png" });
+  for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
   await page.getByRole("button", { name: "Open voting", exact: true }).click();
   const wrong = (imp + 1) % 4,
     correct = (imp + 2) % 4,
@@ -286,6 +287,7 @@ async function smokeGame(page) {
   await page.screenshot({ path: "output/playwright/rankings.png" });
   await page.getByRole("button", { name: "Next round", exact: true }).click();
   const imp2 = await readRoles(2);
+  for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
   await page.getByRole("button", { name: "Open voting", exact: true }).click();
   // Three counted ballots on three different suspects is the 1-1-1 tie: the
   // imposter's ballot is discarded, nobody is accused, and the imposter escapes.

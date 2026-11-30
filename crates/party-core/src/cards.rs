@@ -15,9 +15,8 @@ use std::sync::OnceLock;
 
 /// Power cards need a full cast and a crowd: below this they pause.
 pub const MIN_PLAYERS: usize = 6;
-pub const PRICE: i32 = 3;
-/// Paid draws per player per session; free Underdog draws don't count.
-pub const PAID_DRAWS: u32 = 4;
+/// A paid draw. Underdogs draw free. There is no limit on draws per session.
+pub const PRICE: i32 = 2;
 pub const GOLDEN_BASE: u32 = 10;
 /// Added to your Golden chance by every draw that wasn't Golden.
 pub const GOLDEN_STEP: u32 = 2;
@@ -278,7 +277,8 @@ pub fn underdogs(scores: &BTreeMap<String, i32>, target: i32, round: u32) -> BTr
         .collect()
 }
 
-/// The Rising Bounty: +1, growing by 1 for every round the same leaders
+/// The Rising Bounty: when a leader loses, everyone who isn't a leader and
+/// didn't lose is paid. +1, growing by 1 for every round the same leaders
 /// survive (cap +3), back to +1 after it pays or when the lead changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bounty {
@@ -302,10 +302,11 @@ impl Bounty {
         }
     }
 
-    /// Settles a round: what each Underdog is paid, and the next Bounty.
-    pub fn settle(&self, leaders: &BTreeSet<String>, leader_lost: bool, underdogs: bool) -> (i32, Bounty) {
+    /// Settles a round: what each payee is paid, and the next Bounty.
+    /// `payees`: someone who isn't a leader didn't lose this round.
+    pub fn settle(&self, leaders: &BTreeSet<String>, leader_lost: bool, payees: bool) -> (i32, Bounty) {
         let value = self.current(leaders);
-        let paid = if leader_lost && underdogs && !leaders.is_empty() { value } else { 0 };
+        let paid = if leader_lost && payees && !leaders.is_empty() { value } else { 0 };
         let next = if paid > 0 {
             1
         } else if !leader_lost {
@@ -502,7 +503,7 @@ pub struct Line {
 
 #[derive(Clone, Debug, Default)]
 pub struct Score {
-    /// Role and bet, after card changes (Turncoat, Midas, Double or Nothing,
+    /// Role and bet, after card changes (Turncoat, Midas, Double Down,
     /// the Underdog bonus, a Rain Check).
     pub award: Award,
     pub lines: Vec<Line>,
@@ -547,7 +548,8 @@ pub fn settle(r: &Round) -> Settled {
     let lw_right = r.last_word == Some(true);
     // A right Last Word: the Imposter's side scores as if the Imposter escaped.
     let villain_facts = if lw_right { Facts { escaped: true, ..r.facts } } else { r.facts };
-    let turncoat = |id: &str| live(id, "turncoat");
+    // If the Imposter stays caught, score the cardholder's dealt role and bet.
+    let turncoat = |id: &str| live(id, "turncoat") && villain_facts.escaped;
     let escaped_for = |id: &str, role: Option<Role>| {
         if villain(role) || turncoat(id) { villain_facts.escaped } else { r.facts.escaped }
     };
@@ -562,15 +564,7 @@ pub fn settle(r: &Round) -> Settled {
             && live(id, "second-opinion")
             && active[id].pick.as_deref() == Some(r.imposter);
         let mut award = match seat.role {
-            _ if turncoat(id) => {
-                let s = seat.stake as i32;
-                Award {
-                    base: if facts.escaped { 4 } else { 0 },
-                    bet: if facts.escaped { s } else { -s },
-                    lost: !facts.escaped,
-                    ..Default::default()
-                }
-            }
+            _ if turncoat(id) => Award { base: 4, bet: seat.stake as i32, ..Default::default() },
             Some(role) => cast::award(role, &facts, correct || saved, seat.side_pick, seat.stake),
             None => Award::default(),
         };
@@ -580,7 +574,8 @@ pub fn settle(r: &Round) -> Settled {
                 award.bet = cast::award(role, &facts, false, seat.side_pick, seat.stake).bet;
             }
         }
-        if live(id, "double-or-nothing") {
+        // Double Down: a winning bet pays double; a lost one costs the usual.
+        if live(id, "double-or-nothing") && award.bet > 0 {
             award.bet *= 2;
         }
         let underdog = r.underdogs.contains(id);
@@ -588,6 +583,10 @@ pub fn settle(r: &Round) -> Settled {
             award.bet += 1;
         }
         if seat.rain_check && award.bet < 0 {
+            award.bet = 0;
+        }
+        // Midas Touch and Golden Pardon: a lost bet costs nothing.
+        if (live(id, "midas-touch") || live(id, "golden-pardon")) && award.bet < 0 {
             award.bet = 0;
         }
         if live(id, "midas-touch") {
@@ -673,11 +672,17 @@ pub fn settle(r: &Round) -> Settled {
 
     // 6. The Bounty, Robin Hood and Crown Heist.
     out.leader_lost = r.leaders.iter().any(|id| out.scores.get(id).is_some_and(|s| s.lost));
-    let (paid, next) = r.bounty.settle(r.leaders, out.leader_lost, !r.underdogs.is_empty());
+    let payees: Vec<String> = out
+        .scores
+        .iter()
+        .filter(|(id, s)| !s.lost && !r.leaders.contains(*id))
+        .map(|(id, _)| id.clone())
+        .collect();
+    let (paid, next) = r.bounty.settle(r.leaders, out.leader_lost, !payees.is_empty());
     out.bounty_paid = paid;
     out.bounty_next = next;
     if paid > 0 {
-        for u in r.underdogs {
+        for u in &payees {
             add(&mut out, u, "bounty", "", paid);
         }
     }
@@ -685,16 +690,19 @@ pub fn settle(r: &Round) -> Settled {
     for p in r.plays.iter().filter(|p| !p.cancelled) {
         let owner = p.owner.as_str();
         match p.card.as_str() {
+            // Each leader loses a third of their starting points (rounded
+            // down); whoever played it gets all of it.
             "robin-hood" => {
+                let mut taken = 0;
                 for l in r.leaders {
-                    add(&mut out, l, "robin-hood", owner, -5);
-                }
-                if r.underdogs.is_empty() {
-                    add(&mut out, owner, "robin-hood", owner, 5);
-                } else {
-                    for u in r.underdogs {
-                        add(&mut out, u, "robin-hood", owner, 2);
+                    let third = r.seats.get(l).map(|s| s.before / 3).unwrap_or(0);
+                    if third > 0 {
+                        add(&mut out, l, "robin-hood", owner, -third);
+                        taken += third;
                     }
+                }
+                if taken > 0 {
+                    add(&mut out, owner, "robin-hood", owner, taken);
                 }
             }
             "crown-heist" => {

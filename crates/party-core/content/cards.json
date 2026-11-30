@@ -538,7 +538,7 @@
     },
     {
       "id": "double-or-nothing",
-      "name": "Double or Nothing",
+      "name": "Double Down",
       "tier": "rare",
       "kind": "active",
       "windows": [
@@ -550,8 +550,8 @@
       "needs_bet": true,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Your bet wins double or loses double.",
-        "fil": "Doble ang panalo at talo sa taya mo ngayong round. Sa pinakamataas na taya ng Gambler, dagdag 10 puntos kung panalo, bawas 6 kung talo."
+        "en": "Win your bet? It pays double. Lose it? It costs the usual.",
+        "fil": "Panalo ang taya mo? Doble ang bayad. Talo? Karaniwang bawas lang."
       },
       "ratings": {
         "imposter": "fine",
@@ -563,7 +563,7 @@
       },
       "when": "Play when you trust your bet's goal.",
       "notes": {
-        "gambler": "+10 / −6 at the top tier."
+        "gambler": "+10 at the top tier; a loss costs 3."
       }
     },
     {
@@ -865,8 +865,8 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Win this round and your score jumps up to the leader's. The leader can't use it.",
-        "fil": "Manalo ka sa round para mapantayan ang puntos ng nangunguna noong simula ng round. Hindi ito magagamit ng nangunguna."
+        "en": "Your score jumps up to the leader's if you win this round. The leader can't use it.",
+        "fil": "Mapapantayan mo ang puntos ng nangunguna noong simula ng round kung manalo ka ngayong round. Hindi ito magagamit ng nangunguna."
       },
       "ratings": {
         "imposter": "fine",
@@ -893,8 +893,8 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Every point you win this round is tripled. Losses stay the same.",
-        "fil": "Triple ang bawat puntos na makukuha mo sa role at taya mo ngayong round."
+        "en": "Triple the points you earn from your role and bet. Lose your bet? No points lost.",
+        "fil": "Triple ang puntos mo mula sa role at taya. Talo ang taya? Walang bawas."
       },
       "ratings": {
         "imposter": "best",
@@ -923,8 +923,8 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Lose this round? You win instead and get 5 points.",
-        "fil": "Kung matalo ka ngayong round, magiging panalo iyon para sa iyo at may 5 puntos ka."
+        "en": "Lose this round? You win instead and get 5 points. Your bet can't cost you.",
+        "fil": "Kung matalo ka ngayong round, magiging panalo iyon para sa iyo at may 5 puntos ka. Walang bawas sa taya mo."
       },
       "ratings": {
         "imposter": "best",
@@ -936,7 +936,7 @@
       },
       "when": "Play when suspicion is closing in.",
       "notes": {
-        "imposter": "caught still pays +5 (your bet still settles)."
+        "imposter": "caught still pays +5, and your bet costs nothing."
       }
     },
     {
@@ -956,8 +956,8 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Secretly join the Imposter's team. They escape? Get 4 points. They're caught? You lose.",
-        "fil": "Palihim kang kakampi sa Imposter ngayong round. Kung makatakas siya, may 4 na puntos ka. Sa pagtakas niya nakasalalay ang taya mo. Walang puntos mula sa sarili mong role."
+        "en": "Imposter escapes? Get 4 points and win your bet. Caught? Score your own role and bet as usual.",
+        "fil": "Nakatakas ang Imposter? May 4 na puntos ka at panalo ang taya. Nahuli? Normal ang puntos ng role at taya mo."
       },
       "ratings": {
         "imposter": "cant",
@@ -1046,8 +1046,8 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "The leader loses 5 points. Every Underdog gets 2. No Underdogs? You get the 5.",
-        "fil": "Bawas 5 puntos sa bawat nangunguna. Dagdag 2 sa bawat Underdog. Kung walang Underdog, sa iyo ang 5. Bawal ito sa nangunguna."
+        "en": "Take a third of each leader's starting points, rounded down. Leaders can't use this.",
+        "fil": "Kunin ang ikatlo ng panimulang puntos ng bawat nangunguna, walang tira. Bawal ito sa nangunguna."
       },
       "ratings": {
         "imposter": "fine",
