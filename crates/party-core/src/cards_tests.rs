@@ -650,6 +650,11 @@ fn fuzz_random_rounds_with_random_cards_settle_consistently() {
                 assert!(sc.award.bet <= 0);
             }
             assert_eq!(sc.total(), sc.award.total() + sc.cards());
+            assert_eq!(
+                sc.original_award.total() + sc.adjustments.iter().map(|line| line.points).sum::<i32>(),
+                sc.award.total(),
+                "all changes to the original award are attributed in round {round} for {id}"
+            );
             // At most one passive per player, and never alongside an active play.
             let fired = out.fired.iter().filter(|(o, _)| o == id).count();
             assert!(fired <= 1 && !(fired == 1 && active.contains(id.as_str())), "round {round} {id}");

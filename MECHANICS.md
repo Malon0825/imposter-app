@@ -46,7 +46,7 @@ Phases, in order. "Auto" means the host loop moves on by itself; "host" means th
 8. **`voting`.** Secret ballots (§4). When the last ballot locks, the round resolves (`resolve`).
 9. **`last_word`** (only if a caught Imposter holds Last Word, §8). It lasts 20 s; running out counts as wrong.
 10. **`result_reveal`.** Auto: a 1 s beat, then 2 s of personal result.
-11. **`results`.** Players can lock reports (§5). Host taps Continue (`punish`).
+11. **`results`.** After the personal result, **See the room** opens everyone's outcome, round gain or loss and new Standings total. Tap a player to inspect the host's settled score sources, including paid draws, role awards, bets, scoring cards, Bounty and report deductions. The breakdown doesn't show private ballot targets, unplayed cards or who filed a report. Host taps Continue (`punish`).
 12. **`punishment`** (if anyone lost). Then **`rankings`**, or **`session_complete`** if the target was reached. Host taps Next round.
 
 Other host controls:

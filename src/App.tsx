@@ -37,7 +37,8 @@ import type {
 import { Icon } from "./icons";
 import { ROUND_RULES, RandomRulesSwitch, RuleArt, RuleIndicator, RuleReveal } from "./round-rules";
 import { RoleClue, RoleMeaning } from "./role-meaning";
-import { BallotRole, baitDecoy, CAST, CAST_ORDER, CastLineup, castCopy, judgeDoubles, PickChips, RoleBadge, RoleIntel, RoleStage, specials } from "./full-cast";
+import { BallotRole, baitDecoy, CAST, CastLineup, castCopy, judgeDoubles, PickChips, RoleBadge, RoleIntel, RoleStage, specials } from "./full-cast";
+import { RoundScores } from "./round-score";
 import {
   MOTION,
   useDelayedBusy,
@@ -118,13 +119,6 @@ const OUTCOME_HEADLINE: Record<RoundOutcome, string> = {
   escaped: "You escaped",
   caught: "You were caught",
   spotted: "You were spotted",
-};
-const OUTCOME_CHIP: Record<RoundOutcome, string> = {
-  correct: "Got it",
-  wrong: "Wrong",
-  escaped: "Escaped",
-  caught: "Caught",
-  spotted: "Spotted",
 };
 const outcomeHeadline = (o: RoundOutcome, role?: CastRole | null, bait?: boolean) =>
   role === "accomplice" && o === "caught"
@@ -1892,7 +1886,7 @@ export default function App() {
     ) : null;
   // The room's verdict: a burst when the imposter is caught, a quieter slip
   // when they escape. Shared by the reveal fallback and the top of Results.
-  const verdictCard = (verdict: RoundVerdict, enter: boolean) => (
+  const verdictCard = (verdict: RoundVerdict, enter: boolean, recap = false) => (
     <motion.div
       className={`verdict-card ${verdict.escaped ? "escaped" : "caught"}`}
       initial={enter ? (verdict.escaped ? { rotateY: -70, opacity: 0, x: -18, rotate: -4 } : { rotateY: -70, opacity: 0, scale: 0.94 }) : false}
@@ -1909,7 +1903,7 @@ export default function App() {
         </div>
       </div>
       <Stamp tone="red" slam={enter} delay={0.45} className="verdict-stamp">
-        {verdict.escaped ? "Escaped" : "Guilty"}
+        {verdict.escaped ? "Escaped" : recap ? "Caught" : "Guilty"}
       </Stamp>
     </motion.div>
   );
@@ -3864,11 +3858,9 @@ export default function App() {
       const win = score.base > 0;
       const cast = r.cast;
       const myRole = cast?.my_role ?? null;
-      const mine = r.outcomes.find((o) => o.player_id === view.my_id)?.outcome ?? null;
-      const roleName = (id: string) =>
-        cast?.roles[id] ? CAST[cast.roles[id]].name : id === r.imposter_id ? "Imposter" : "Civilian";
-      const rank = (id: string) =>
-        cast?.roles[id] ? CAST_ORDER.indexOf(cast.roles[id]) : Number(id !== r.imposter_id);
+      const ownResult = r.outcomes.find((o) => o.player_id === view.my_id);
+      const mine = ownResult?.outcome ?? null;
+      const recap = ownResult?.score_recap;
       // Role extras that actually paid this round; a caught imposter gains nothing.
       const bonusRows: [string, boolean][] = !cast || score.voided
         ? []
@@ -3883,7 +3875,8 @@ export default function App() {
                   ? [["They came for you", cast.decoy_voted]]
                   : [["Imposter caught", !r.escaped]]
                 : [];
-      const net = score.after - score.before;
+      const before = recap?.before ?? score.before;
+      const net = score.after - before;
       const betLabel = myRole ? CAST[myRole].bet : r.was_imposter ? "Escape bet" : "Confidence bet";
       const showRoom = roomSeen === view.round_id || !mine;
       if (!showRoom) {
@@ -3918,6 +3911,12 @@ export default function App() {
               </motion.div>
               <motion.div variants={recapItem} className="recap-details">
                 <dl className="score-breakdown">
+                  {recap ? recap.lines.map((line, i) => (
+                    <div key={i} className={line.card ? "card-line" : undefined}>
+                      <dt>{line.card ? cardLineLabel({ card: line.card, from: line.from ?? "" }, view.my_id, who) : line.label}</dt>
+                      <dd className={line.points < 0 ? "terra" : line.points ? "" : "muted"}>{line.points ? signed(line.points) : "0"}</dd>
+                    </div>
+                  )) : <>
                   {!score.voided && <div>
                     <dt>
                       {r.was_imposter
@@ -3968,11 +3967,12 @@ export default function App() {
                       </dd>
                     </div>
                   )}
+                  </>}
                 </dl>
                 <div className="personal-score">
                   <span>Your score</span>
                   <strong>
-                    <span className="muted">{score.before}</span> →{" "}
+                    <span className="muted">{before}</span> →{" "}
                     <span className={net < 0 ? "terra" : "lime"}>
                       {score.after}
                     </span>
@@ -4008,74 +4008,18 @@ export default function App() {
               {verdictCard(
                 { imposter_id: r.imposter_id, escaped: r.escaped, tied: !r.accused_id },
                 !reduced && visible,
+                true,
               )}
             </motion.div>
-            <BountyNote view={view} />
-            <CardsReplay view={view} who={who} />
             <motion.section
               variants={recapItem}
-              className="everyone-results"
+              className="everyone-results round-results-scores"
               aria-labelledby="everyone-results-title"
             >
-              <h2 id="everyone-results-title">Everyone’s results</h2>
-              {[...r.outcomes]
-                // The imposter leads (then the cast in role order), then the room in its usual order.
-                .sort((x, y) => rank(x.player_id) - rank(y.player_id))
-                .map((o) => {
-                  const good = goodOutcome(o.outcome);
-                  const me = o.player_id === view.my_id;
-                  return (
-                    <div className={`rank-row outcome-row ${me ? "is-me" : ""}`} key={o.player_id}>
-                      <Avatar player={person(o.player_id)} />
-                      <div className="player-details">
-                        <strong>{playerName(o.player_id)}</strong>
-                        <span>
-                          {roleName(o.player_id)}
-                          {me ? " · You" : ""}
-                        </span>
-                      </div>
-                      {o.outcome && (
-                        <span className={`outcome-chip ${good ? "good" : "bad"}`}>
-                          <Icon name={good ? "check" : "x"} size={14} />
-                          {OUTCOME_CHIP[o.outcome]}
-                        </span>
-                      )}
-                      {o.delta != null && (
-                        <strong className={`outcome-delta ${o.delta > 0 ? "lime" : o.delta < 0 ? "terra" : "muted"}`}>
-                          {o.delta === 0 ? "0" : signed(o.delta)}
-                        </strong>
-                      )}
-                    </div>
-                  );
-                })}
+              <RoundScores result={r} players={view.players} viewer={view.my_id} avatar={(player) => <Avatar player={player} />} />
             </motion.section>
-            {cast && (
-              <motion.ul variants={recapItem} className="cast-callouts" aria-label="Role moments">
-                {cast.judge_tiebreak && <li><Icon name="shield" size={18} />The Judge broke the tie.</li>}
-                {Object.values(cast.roles).includes("accomplice") && (
-                  <li className={cast.accomplice_caught ? "good" : ""}>
-                    <Icon name="search" size={18} />
-                    {cast.accomplice_caught
-                      ? `The Detective spotted ${playerName(Object.keys(cast.roles).find((id) => cast.roles[id] === "accomplice"))}.`
-                      : "The accomplice stayed hidden."}
-                  </li>
-                )}
-                {cast.bait_decoy ? (
-                  <li className={cast.roles[r.accused_id ?? ""] === "decoy" ? "bad" : cast.decoy_voted ? "good" : ""}>
-                    <Icon name="shuffle" size={18} />
-                    {cast.roles[r.accused_id ?? ""] === "decoy"
-                      ? "The room convicted the decoy."
-                      : cast.decoy_voted ? "The decoy drew a vote." : "Nobody took the decoy’s bait."}
-                  </li>
-                ) : (
-                  <li className={cast.decoy_caught ? "bad" : ""}>
-                    <Icon name="shuffle" size={18} />
-                    {cast.decoy_caught ? "The imposter spotted the decoy." : "The decoy blended in."}
-                  </li>
-                )}
-                {cast.pair_bonus && <li className="bad"><Icon name="people" size={18} />The imposter found their accomplice.</li>}
-              </motion.ul>
-            )}
+            <BountyNote view={view} />
+            <CardsReplay view={view} who={who} />
             <motion.div variants={recapItem} className="recap-details">
             <div className="result-pair round-flow-word">
               <div>
@@ -4111,7 +4055,9 @@ export default function App() {
                 </Button>
               ) : <p className="muted center compact" role="status">Report submitted.</p>)}
               {view.is_host ? (
-                <Button disabled={busy} onClick={() => send("punish")}>Continue</Button>
+                <Button className="round-recap-continue" disabled={busy} onClick={() => send("punish")}>
+                  Continue <Icon name="back" size={22} />
+                </Button>
               ) : <p className="muted center compact">Waiting for the host to continue</p>}
             </>,
           )}

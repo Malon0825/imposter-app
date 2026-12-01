@@ -286,6 +286,35 @@ fn spotted_accomplice_gains_nothing_but_a_lost_bet_still_costs() {
 }
 
 #[test]
+fn public_recap_explains_the_detectives_partial_score_without_exposing_the_ballot() {
+    let mut g = party(6);
+    deal(&mut g);
+    for p in &mut g.players {
+        p.points = 4;
+    }
+    let imp = who(&g, Role::Imposter);
+    let det = who(&g, Role::Detective);
+    let acc = who(&g, Role::Accomplice);
+    let judge = who(&g, Role::Judge);
+    assert!(g.view(&judge)["result"].is_null());
+    ballot(&mut g, &imp, &[(&det, json!({
+        "player_id": judge, "stake": 0, "accomplice_id": acc
+    }))]);
+    let view = g.view(&judge);
+    let row = view["result"]["outcomes"].as_array().unwrap().iter()
+        .find(|row| row["player_id"] == det).unwrap();
+    assert_eq!(row["outcome"], "wrong");
+    assert_eq!(row["score_recap"], json!({
+        "before": 4, "after": 5,
+        "lines": [
+            {"kind": "wrong-pick", "label": "Wrong Imposter pick", "points": 0},
+            {"kind": "side-pick", "label": "Correct Accomplice pick", "points": 1}
+        ]
+    }));
+    assert!(view["betting"]["my_picks"].is_null());
+}
+
+#[test]
 fn party_weights_rotate_every_role_and_never_lock_anyone_out() {
     let mut g = party(6);
     g.round.roster = g.players.iter().map(|p| p.id.clone()).collect();

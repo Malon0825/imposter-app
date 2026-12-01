@@ -47,6 +47,10 @@
   },
   "decisions": [
     {
+      "decision": "User approved the Round Results evidence ledger: expandable player rows with direct role outcomes, separate round and Standings columns, chip deltas and a content-sized CSS slip with cut corners and punch holes. Use the existing artwork for named scoring cards.",
+      "source": "Conversation-approved round results mockup"
+    },
+    {
       "decision": "User approved session-scoring-v1 for end-to-end implementation: session target selection, optional private bets on the existing ballot, personal vote/bet/streak/bluff score breakdown, session standings, final standings and explicit fresh-session reset. Reuse existing palette, buttons, avatars, selection springs, score animation and restrained final confetti. Target settings save into the existing lobby readiness flow.",
       "source": "design/session-scoring-v1/README.md"
     },

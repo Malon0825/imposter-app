@@ -16,6 +16,8 @@ use uuid::Uuid;
 
 #[path = "power.rs"]
 mod power;
+#[path = "score_recap.rs"]
+mod score_recap;
 
 pub type GameResult<T> = Result<T, String>;
 pub(crate) const NO_FRESH_TOPICS: &str = "No fresh topics are available with these round settings.";
@@ -52,6 +54,10 @@ pub struct ScoreBreakdown {
     pub cards: Vec<crate::cards::Line>,
     pub penalty: i32,
     pub after: i32,
+    #[serde(skip)]
+    original_award: cast::Award,
+    #[serde(skip)]
+    adjustments: Vec<crate::cards::Line>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Round {
@@ -1505,6 +1511,8 @@ impl Game {
                         voided: a.voided,
                         cards: score.lines.clone(),
                         after: p.points,
+                        original_award: score.original_award,
+                        adjustments: score.adjustments.clone(),
                         ..Default::default()
                     },
                 );
@@ -1536,6 +1544,7 @@ impl Game {
                     bonus: award.bonus,
                     voided: award.voided,
                     after: p.points,
+                    original_award: award,
                     ..Default::default()
                 },
             );
@@ -1711,12 +1720,6 @@ impl Game {
             "imposter_id":self.round.imposter,"escaped":escaped,"tied":self.round.accused.is_none(),
             "my_outcome":outcome(actor),"my_delta":delta(actor),"my_role":role_of(actor)
         }));
-        let outcomes: Vec<Value> = self
-            .round
-            .roster
-            .iter()
-            .map(|id| json!({"player_id":id,"outcome":outcome(id),"delta":delta(id)}))
-            .collect();
         let visible_points = |p: &Player| {
             self.round
                 .pre_score_points
@@ -1735,6 +1738,14 @@ impl Game {
                 "ended",
             ]
             .contains(&self.phase.as_str());
+        let outcomes = if results {
+            self.round.roster.iter().map(|id| json!({
+                "player_id": id, "outcome": outcome(id), "delta": delta(id),
+                "score_recap": self.score_recap(id),
+            })).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let roles = ["roles", "discussion", "voting", "runoff"].contains(&self.phase.as_str())
             && self.round.roster.iter().any(|id| id == actor)
             && me.is_some_and(|p| !p.left);

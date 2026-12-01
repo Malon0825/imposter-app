@@ -275,7 +275,7 @@ async function smokeGame(page) {
     await seeTheRoom(pages[i]);
     const id = settled.players.find((pl) => pl.name === names[i]).id;
     const delta = settled.result.outcomes.find((o) => o.player_id === id).delta;
-    const text = (await pages[i].locator(".outcome-row.is-me .outcome-delta").innerText()).trim();
+    const text = (await pages[i].locator(".round-score-person.is-me .round-score-delta > span:last-child").innerText()).trim();
     if (text !== (delta > 0 ? `+${delta}` : `${delta}`))
       throw Error(`Wrong points for ${names[i]} (${roles[i]}): ${text}, host says ${delta}`);
   }
