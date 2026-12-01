@@ -26,6 +26,10 @@ If a browser guest accidentally closes their tab, scan the same party QR again i
 
 Connected players stay on their current game screen when someone disconnects. A small status strip names each disconnected player, with the same label beside their name in the roster and ballot. The server waits before advancing the round or accepting votes, while selections and locked votes stay in place and private cards can still be hidden. The labels clear automatically when players reconnect. Only a player who loses their own host connection sees the reconnect page; an intentional host pause still uses the pause screen.
 
+If the router restarts while the host app is still running, keep the party open. Guests reconnect automatically when the host keeps the same Wi-Fi address. If the address changes, open the current QR on the host’s phone. Installed guests can select **Scan updated invitation** to restore their place. Browser guests can scan the new QR and use **Reconnect my player** with host approval.
+
+Use **Export logs** on the reconnect screen, the final standings, or **How to play** to save a JSON diagnostic log. For a disconnect, export from both the host and the affected guest so their check-ins and request failures can be compared. Each device keeps a rolling history locally. Browser guests can export from the original tab after the party ends or reopen the same address in the same browser while the host is still reachable.
+
 If the scan opens a different browser or saved site data is missing, choose **Reconnect my player** and enter your original player name. Entering an existing browser player's name on the lobby join form also starts recovery. The host compares the six-character code on both screens and can approve immediately. Approval restores the existing player and revokes their old browser credentials. Requests expire after two minutes. Players who left or were removed cannot recover that place, and restarting the host still ends the party.
 
 Every round is **Full Cast**: everyone holds a secret role, at every size from 3 to 12 players.
@@ -127,7 +131,7 @@ For iterative native development, use `npm run android:dev` after configuring An
 - `design/proposal-v1/`: the six approved design boards. `DESIGN.md` records the implementation tokens; `PLAN.md` preserves the brainstorm.
 - `scripts/`: repeatable build helpers and the browser game-flow check.
 
-The host creates a self-signed TLS certificate for each party. The QR invitation carries the pinned certificate, reachable private IPv4 endpoint, admission token, party identity, Wi-Fi label, and expiry. Native guests trust that certificate for this party only. Server authentication and private player credentials gate state/actions. Secrets are filtered by the host before reaching a guest: no other role, word, hint, or partial ballot is included in their response. The host remains trusted because it orchestrates the game.
+The host creates a TLS trust root for each party and uses it to sign a certificate for the current Wi-Fi address. The QR invitation carries the pinned trust root, reachable private IPv4 endpoint, admission token, party identity, Wi-Fi label, and expiry. Native guests trust that root for this party only. Server authentication and private player credentials gate state/actions. Secrets are filtered by the host before reaching a guest: no other role, word, hint, or partial ballot is included in their response. The host remains trusted because it orchestrates the game.
 
 Clients poll revisioned HTTPS state every 600 ms; actions carry unique IDs and round IDs to reject duplicates or stale input. This replaces the initial WebSocket proposal. Internal reachability checks pause interrupted rounds; they are not game timers. Guests reconnect with the same saved identity. Native storage saves only session credentials, not rendered secret cards. Revealed cards conceal when the screen backgrounds; Android uses secure-screen protection.
 

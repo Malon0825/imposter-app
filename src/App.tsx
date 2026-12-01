@@ -18,8 +18,18 @@ import {
   webGuest,
   entryInvitation,
   persistentResume,
+  saveLogFile,
   ApiError,
 } from "./api";
+import {
+  archiveHostLog,
+  diagnosticsView,
+  downloadLogs,
+  errorKind,
+  prepareLogExport,
+  recordDiagnostic,
+  type HostLog,
+} from "./diagnostics";
 import { parseInvitation, androidAppLink } from "./invitation";
 import { preferences, requestId } from "./storage";
 import type {
@@ -745,8 +755,11 @@ export default function App() {
       device(revealed || handOpen ? "secureScreen" : "allowScreenshots").catch(() => {});
   }, [revealed, handOpen]);
   const reviewRound = useRef<number | null>(null);
-  const [qr, setQr] = useState("");
+  const [qrImage, setQrImage] = useState<{ invitation: string; url: string }>();
   const [showQr, setShowQr] = useState(false);
+  const hostInvitation =
+    view?.host_invitation || (credentials?.is_host ? credentials.invitation : "");
+  const qr = qrImage?.invitation === hostInvitation ? qrImage.url : "";
   const [showRoundSettings, setShowRoundSettings] = useState(false);
   const [skipRule, setSkipRule] = useState<boolean | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -791,6 +804,7 @@ export default function App() {
     if (current.current?.id === v.id && current.current.revision > v.revision)
       return;
     current.current = v;
+    diagnosticsView(v);
     setView(v);
   }, []);
   const adopt = useCallback(
@@ -817,6 +831,7 @@ export default function App() {
     try {
       await fn();
     } catch (e) {
+      recordDiagnostic("operation_error", { kind: errorKind(e) });
       setError(errorText(e));
     } finally {
       pending.current = false;
@@ -868,6 +883,16 @@ export default function App() {
       /* The explicit setup action reports device errors. */
     }
   }, []);
+
+  useEffect(() => {
+    if (status?.platform === "android") {
+      recordDiagnostic("wifi_status", { available: status.wifi });
+    }
+  }, [status?.platform, status?.wifi]);
+
+  useEffect(() => {
+    if (error) recordDiagnostic("error_shown");
+  }, [error]);
 
   useEffect(() => {
     let mounted = true;
@@ -1045,7 +1070,11 @@ export default function App() {
       .catch(() => {});
     try {
       const parsed = parseInvitation(incoming);
-      if (current.current?.id === parsed.native.party_id) return;
+      if (current.current?.id === parsed.native.party_id) {
+        if (disconnected && !current.current.is_host)
+          void execute(() => readInvitation(incoming));
+        return;
+      }
       if (current.current) {
         setConfirm({
           title: "Join another party?",
@@ -1057,10 +1086,10 @@ export default function App() {
                 await act(current.current?.is_host ? "end" : "leave");
               await close();
               setConfirm(null);
-              readInvitation(incoming);
+              await readInvitation(incoming);
             }),
         });
-      } else readInvitation(incoming);
+      } else void execute(() => readInvitation(incoming));
     } catch (e) {
       setError(errorText(e));
     }
@@ -1073,9 +1102,15 @@ export default function App() {
     // player's own screen must not give up first. A phone on a busy Wi-Fi drops
     // the odd request; only a sustained outage is worth interrupting them for.
     let lastOk = Date.now();
+    let lastPollFinished = lastOk;
+    let reconnectReported = false;
     const refresh = async () => {
       if (polling.current) return;
       if (webGuest && document.hidden) return;
+      const idle = Date.now() - lastPollFinished;
+      if (webGuest && idle >= 2500) {
+        recordDiagnostic("state_poll_delayed", { idle_ms: idle });
+      }
       polling.current = true;
       try {
         const v = await api<View>("state", { session_id: sessionId });
@@ -1083,6 +1118,7 @@ export default function App() {
           accept(v);
           setDisconnected(false);
           lastOk = Date.now();
+          reconnectReported = false;
         }
       } catch (e) {
         if (
@@ -1096,10 +1132,15 @@ export default function App() {
           return;
         }
         if (active && Date.now() - lastOk >= 5000) {
+          if (!reconnectReported) {
+            recordDiagnostic("reconnect_detected", { last_ok_age_ms: Date.now() - lastOk });
+            reconnectReported = true;
+          }
           setDisconnected(true);
           setRevealed(false);
         }
       } finally {
+        lastPollFinished = Date.now();
         polling.current = false;
       }
     };
@@ -1179,20 +1220,20 @@ export default function App() {
     };
   }, [refreshDevice]);
   useEffect(() => {
-    if (!credentials?.is_host) return;
+    if (!hostInvitation) return;
     let alive = true;
-    QRCode.toDataURL(credentials.invitation, {
+    QRCode.toDataURL(hostInvitation, {
       width: 700,
       margin: 2,
       errorCorrectionLevel: "M",
       color: { dark: "#141916", light: "#F4F1E8" },
     }).then((url) => {
-      if (alive) setQr(url);
+      if (alive) setQrImage({ invitation: hostInvitation, url });
     });
     return () => {
       alive = false;
     };
-  }, [credentials]);
+  }, [hostInvitation]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2500);
@@ -1234,7 +1275,7 @@ export default function App() {
         const parent: Partial<Record<NonNullable<Page>, Page>> = {
           create: "home",
           host_setup: "create",
-          scan: "home",
+          scan: view ? null : "home",
           invitation: "scan",
           wifi: "scan",
           identity: "wifi",
@@ -1471,12 +1512,38 @@ export default function App() {
     !!view?.private_role &&
     view.round_id === reviewRound.current &&
     !disconnected;
+  const captureHostLog = async () => {
+    if (sessionId && current.current?.is_host) {
+      try {
+        archiveHostLog(await api<HostLog | null>("diagnostics", { session_id: sessionId }));
+      } catch {
+        // Export the local history if the host session is no longer available.
+      }
+    }
+  };
+
+  const exportLogs = () => execute(async () => {
+    if (current.current?.is_host) await captureHostLog();
+    const { filename, contents } = prepareLogExport();
+    const saved = native ? await saveLogFile(filename, contents) : null;
+    if (saved === null) downloadLogs(filename, contents);
+    else if (saved) setNotice("Logs saved");
+  });
+
+  const exportLogsButton = () => (
+    <Button kind="text" disabled={busy} onClick={exportLogs}>
+      Export logs
+    </Button>
+  );
+
   const close = async () => {
+    if (current.current?.is_host) await captureHostLog();
     if (sessionId) await api("close", { session_id: sessionId });
     clearSession();
     setSessionId("");
     setCredentials(null);
     current.current = null;
+    diagnosticsView(null);
     setView(null);
     setDetails(null);
     setDisconnected(false);
@@ -1543,9 +1610,30 @@ export default function App() {
       throw e;
     }
   };
-  const readInvitation = (text: string) => {
+  const readInvitation = async (text: string) => {
     const parsed = parseInvitation(text);
-    if (scanning) void stopScan();
+    if (current.current && current.current.id !== parsed.native.party_id)
+      throw Error("Scan an updated invitation for your current party.");
+    const saved = native ? storedSession() : null;
+    if (saved && !saved.credentials.is_host) {
+      let previous: ReturnType<typeof parseInvitation> | undefined;
+      try {
+        previous = parseInvitation(saved.credentials.invitation);
+      } catch {
+        // An invalid saved invitation cannot identify the returning player.
+      }
+      if (previous?.native.party_id === parsed.native.party_id) {
+        if (previous.native.certificate !== parsed.native.certificate)
+          throw Error("This invitation does not match your saved party.");
+        const session = await api<SessionData>("resume", {
+          ...saved.credentials,
+          invitation: parsed.text,
+        });
+        adopt(session);
+        await api("close", { session_id: saved.session_id }).catch(() => {});
+        return;
+      }
+    }
     setInvitation(parsed.text);
     setDetails(null);
     nav("wifi");
@@ -1577,7 +1665,7 @@ export default function App() {
           );
         document.body.classList.add("camera-active");
         const result = await scan({ windowed: true, formats: [Format.QRCode] });
-        readInvitation(result.content);
+        await readInvitation(result.content);
       } else {
         const detectorClass = (
           window as unknown as {
@@ -1604,7 +1692,7 @@ export default function App() {
           if (scanVideo.current) {
             const codes = await detector.detect(scanVideo.current);
             if (codes[0]) {
-              readInvitation(codes[0].rawValue);
+              await readInvitation(codes[0].rawValue);
               break;
             }
           }
@@ -1961,6 +2049,18 @@ export default function App() {
               Reconnect this tab
             </Button>
           )}
+          {native && !view?.is_host && (
+            <Button disabled={busy} onClick={() => nav("scan")}>
+              Scan updated invitation
+            </Button>
+          )}
+          {webGuest && !sessionBlocked && (
+            <p className="muted center compact">
+              If the host’s address changed, scan their new QR and choose
+              Reconnect my player.
+            </p>
+          )}
+          {exportLogsButton()}
           <Button
             kind="text"
             onClick={() =>
@@ -2276,7 +2376,12 @@ export default function App() {
               onClick={() => setSound(!sound)}
             />
           </div>
-          {footer(<Button kind="outline" onClick={() => nav(returnPage, -1)}>Close</Button>)}
+          {footer(
+            <>
+              {exportLogsButton()}
+              <Button kind="outline" onClick={() => nav(returnPage, -1)}>Close</Button>
+            </>,
+          )}
         </>
       );
     if (page === "home" || (!view && !page))
@@ -2496,7 +2601,7 @@ export default function App() {
           <Header
             back={() => {
               stopScan();
-              nav("home");
+              nav(view ? null : "home", -1);
             }}
           />
           <h1>Find your party</h1>
@@ -4371,6 +4476,7 @@ export default function App() {
                 <Button kind={view.cards?.story?.plays.length ? "outline" : "primary"} disabled={busy} onClick={() => execute(close)}>
                   Back to home
                 </Button>
+                {exportLogsButton()}
               </>
             ) : view.is_host ? (
               <>
@@ -4387,6 +4493,7 @@ export default function App() {
                 <Button kind="outline" disabled={busy} onClick={askLeave}>
                   End party
                 </Button>
+                {complete && exportLogsButton()}
               </>
             ) : (
               <>
@@ -4397,6 +4504,7 @@ export default function App() {
                   Waiting for {playerName(view.host_id)} to{" "}
                   {complete ? "start the next session" : "choose the next round"}.
                 </p>
+                {complete && exportLogsButton()}
               </>
             ),
           )}
@@ -4815,10 +4923,12 @@ export default function App() {
             </button>
             <h2 id="invitation-title">Bring everyone together</h2>
             <p className="muted">Connect to {view?.wifi} first, then scan.</p>
-            <img
-              src={qr}
-              alt="Scan with your phone’s Camera for browser play, or inside Imposter for app play"
-            />
+            {qr && (
+              <img
+                src={qr}
+                alt="Scan with your phone’s Camera for browser play, or inside Imposter for app play"
+              />
+            )}
             <p className="compact muted qr-guidance">
               Use your phone’s Camera to play in your default browser. Have
               Imposter? Use Join party → Scan invitation in the app. Returning?
@@ -4829,7 +4939,7 @@ export default function App() {
               className="invitation-link"
               aria-label="Party link"
               readOnly
-              value={credentials?.invitation || ""}
+              value={hostInvitation}
               onFocus={(e) => e.currentTarget.select()}
             />
             <Button
@@ -4839,9 +4949,7 @@ export default function App() {
                   let copied = false;
                   try {
                     if (navigator.clipboard?.writeText) {
-                      await navigator.clipboard.writeText(
-                        credentials!.invitation,
-                      );
+                      await navigator.clipboard.writeText(hostInvitation);
                       copied = true;
                     }
                   } catch {

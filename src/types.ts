@@ -156,6 +156,7 @@ export interface View {
     reason: "incompatible" | "played" | "recent" | "hints" | null;
   } | null;
   reconnect_requests?: { id: string; name: string; code: string }[];
+  host_invitation?: string;
   id: string;
   name: string;
   wifi: string;
