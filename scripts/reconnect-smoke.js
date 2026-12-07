@@ -18,6 +18,20 @@ async function checkReconnect(page) {
     if (!response.ok()) throw Error(data.error);
     return data;
   };
+  const exportLogs = async (tab) => {
+    const [download] = await Promise.all([
+      tab.waitForEvent("download"),
+      tab.getByRole("button", { name: "Export logs", exact: true }).click(),
+    ]);
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const contents = Buffer.concat(chunks).toString("utf8");
+    assert(download.suggestedFilename().endsWith(".json"), "Unexpected log file type");
+    assert(!contents.includes("Reconnect party") && !contents.includes("#invite="),
+      "The diagnostic download contains private game or invitation data");
+    return JSON.parse(contents);
+  };
   const host = await call("create", {
     name: "Reconnect party",
     player: "Alex",
@@ -233,6 +247,14 @@ async function checkReconnect(page) {
         .getByRole("heading", { name: "Who sounds suspicious?", exact: true })
         .count()) === 1,
       "One player's connection loss interrupted the connected host",
+    );
+    const offlineLog = await exportLogs(observer);
+    assert(
+      offlineLog.client === "browser" &&
+        offlineLog.client_events.some(({ event, fields }) =>
+          event === "request_failed" && fields.method === "state" && fields.failure === "network") &&
+        offlineLog.client_events.some(({ event }) => event === "reconnect_detected"),
+      "The browser download missed the failed poll or reconnect screen event",
     );
     await observer.unroute("**/guest/state");
     await observer
@@ -461,6 +483,23 @@ async function checkReconnect(page) {
     await returning
       .getByRole("heading", { name: "Your vote is locked", exact: true })
       .waitFor();
+    await act(host, "end");
+    await page.getByText("Reconnect party · Final standings", { exact: true }).waitFor();
+    const finalLog = await exportLogs(page);
+    assert(
+      finalLog.host_sessions.some(({ party_id, events }) =>
+        party_id === host.view.id && events.some(({ event }) => event === "host_started")),
+      "Final standings download missed the host session",
+    );
+    await page.getByRole("button", { name: "Back to home", exact: true }).click();
+    await page.getByRole("button", { name: "Host party", exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "How to play", exact: true }).click();
+    const archivedLog = await exportLogs(page);
+    assert(
+      archivedLog.host_sessions.some(({ party_id }) => party_id === host.view.id),
+      "How to play download lost the host session after closing and reloading",
+    );
     assert(failures.length === 0, failures.join("; "));
     return {
       passed: true,
@@ -483,6 +522,8 @@ async function checkReconnect(page) {
         "only the offline player sees the reconnect page",
         "multiple disconnected players named",
         "intentional host pause preserved",
+        "offline browser JSON export",
+        "final standings and archived host JSON export",
         "labels clear and actions resume after reconnect",
       ],
     };

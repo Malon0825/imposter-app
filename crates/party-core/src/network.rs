@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::{
-    collections::HashMap,
-    net::{IpAddr, Ipv4Addr, SocketAddr},
-    sync::Arc,
+    collections::{HashMap, VecDeque},
+    net::{IpAddr, Ipv4Addr},
+    sync::{atomic::{AtomicBool, Ordering}, Arc, RwLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::Mutex;
@@ -125,16 +125,166 @@ impl Invitation {
 pub struct Host {
     pub game: Mutex<Game>,
     history: Option<Arc<std::sync::Mutex<Store>>>,
-    invitation: Invitation,
+    identity: rcgen::CertifiedKey,
+    network: RwLock<HostNetwork>,
     seen: Mutex<HashMap<String, Instant>>,
-    shutdown: axum_server::Handle,
+    diagnostics: std::sync::Mutex<VecDeque<Value>>,
+    wifi_available: AtomicBool,
     web: Option<web::WebHost>,
+}
+
+struct HostNetwork {
+    ip: Ipv4Addr,
+    invitation: Invitation,
+    browser: Option<web::BrowserInvitation>,
+    shutdown: axum_server::Handle,
+    web_shutdown: Arc<tokio::sync::Notify>,
+}
+
+struct Listeners {
+    native: std::net::TcpListener,
+    tls: axum_server::tls_rustls::RustlsConfig,
+    browser: Option<tokio::net::TcpListener>,
+}
+
+impl HostNetwork {
+    fn prepare(
+        ip: Ipv4Addr,
+        mut invitation: Invitation,
+        browser_admission: Option<String>,
+        identity: &rcgen::CertifiedKey,
+    ) -> GameResult<(Self, Listeners)> {
+        let key = rcgen::KeyPair::generate().map_err(|e| e.to_string())?;
+        let cert = rcgen::CertificateParams::new(vec![ip.to_string(), "localhost".into()])
+            .and_then(|params| params.signed_by(&key, &identity.cert, &identity.key_pair))
+            .map_err(|e| e.to_string())?;
+        let key = rustls::pki_types::PrivatePkcs8KeyDer::from(key.serialize_der());
+        let mut tls = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.der().clone()], key.into())
+            .map_err(|e| e.to_string())?;
+        tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+        let native = std::net::TcpListener::bind((ip, 0))
+            .map_err(|e| format!("Cannot host on this network: {e}"))?;
+        native.set_nonblocking(true).map_err(|e| e.to_string())?;
+        let port = native.local_addr().map_err(|e| e.to_string())?.port();
+        invitation.endpoint = format!("https://{ip}:{port}/");
+        let (browser, browser_listener) = if let Some(admission) = browser_admission {
+            let listener = std::net::TcpListener::bind((ip, 0))
+                .map_err(|e| format!("Cannot start browser joining: {e}"))?;
+            listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+            let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+            let listener =
+                tokio::net::TcpListener::from_std(listener).map_err(|e| e.to_string())?;
+            (
+                Some(web::BrowserInvitation {
+                    endpoint: format!("http://{ip}:{port}/"),
+                    admission,
+                }),
+                Some(listener),
+            )
+        } else {
+            (None, None)
+        };
+        Ok((
+            Self {
+                ip,
+                invitation,
+                browser,
+                shutdown: axum_server::Handle::new(),
+                web_shutdown: Arc::new(tokio::sync::Notify::new()),
+            },
+            Listeners {
+                native,
+                tls: axum_server::tls_rustls::RustlsConfig::from_config(Arc::new(tls)),
+                browser: browser_listener,
+            },
+        ))
+    }
+
+    fn encode(&self) -> String {
+        match &self.browser {
+            Some(browser) => SharedInvitation {
+                version: 2,
+                native: self.invitation.clone(),
+                browser: browser.clone(),
+            }
+            .encode(),
+            None => self.invitation.encode(),
+        }
+    }
+
+    fn serve(&self, host: &Arc<Host>, listeners: Listeners) {
+        if let Some(listener) = listeners.browser {
+            web::serve(host, listener, self.web_shutdown.clone());
+        }
+        let router = Router::new()
+            .route("/inspect", get(inspect))
+            .route("/join", post(join))
+            .route("/state", get(state))
+            .route("/action", post(action))
+            .layer(DefaultBodyLimit::max(16 * 1024))
+            .with_state(Arc::downgrade(host));
+        let handle = self.shutdown.clone();
+        tokio::spawn(async move {
+            let _ = axum_server::from_tcp_rustls(listeners.native, listeners.tls)
+                .handle(handle)
+                .serve(router.into_make_service())
+                .await;
+        });
+    }
+}
+
+impl Drop for HostNetwork {
+    fn drop(&mut self) {
+        self.shutdown.shutdown();
+        self.web_shutdown.notify_one();
+    }
+}
+
+fn party_address(address: &str) -> GameResult<Ipv4Addr> {
+    let ip: Ipv4Addr = address
+        .parse()
+        .map_err(|_| "Connect to Wi-Fi before hosting.")?;
+    if !ip.is_private() && !ip.is_loopback() {
+        return Err("Connect to a local Wi-Fi network first.".into());
+    }
+    Ok(ip)
 }
 const GAMEPLAY_VERSION: &str = "power-cards-ready-vote";
 const UPDATE_GUEST: &str =
     "Update Imposter to join this party, or open the invitation in your browser.";
 
 impl Host {
+    fn diagnostic(&self, event: &str, data: Value) {
+        let mut log = self.diagnostics.lock().unwrap();
+        if log.len() == 180 {
+            log.pop_front();
+        }
+        let at_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+        log.push_back(json!({"at_ms":at_ms,"event":event,"data":data}));
+    }
+
+    async fn checkin(&self, player: &str, source: &str) {
+        let previous = self.seen.lock().await.insert(player.to_owned(), Instant::now());
+        if let Some(previous) = previous {
+            let gap = previous.elapsed();
+            if gap >= Duration::from_secs(3) {
+                self.diagnostic("guest_checkin_gap", json!({
+                    "player_id": player, "source": source, "gap_ms": gap.as_millis() as u64
+                }));
+            }
+        }
+    }
+
+    fn admits_native(&self, admission: &str) -> bool {
+        let network = self.network.read().unwrap();
+        network.invitation.admission == admission && network.invitation.expires >= now()
+    }
+
     async fn apply(self: &Arc<Self>, actor: String, action: Action) -> GameResult<Value> {
         if self.history.is_none()
             || ![
@@ -200,14 +350,6 @@ impl Host {
         Ok(())
     }
 }
-impl Drop for Host {
-    fn drop(&mut self) {
-        self.shutdown.shutdown();
-        if let Some(web) = &self.web {
-            web.shutdown.notify_one();
-        }
-    }
-}
 // The server owns a Weak host state so closing the last local session stops it.
 type HostState = std::sync::Weak<Host>;
 fn upgrade(s: &HostState) -> Result<Arc<Host>, ApiError> {
@@ -220,13 +362,13 @@ fn bearer(headers: &HeaderMap) -> GameResult<&str> {
         .and_then(|s| s.strip_prefix("Bearer "))
         .ok_or_else(|| "Missing player credentials.".into())
 }
-async fn actor(host: &Host, headers: &HeaderMap) -> GameResult<String> {
+async fn actor(host: &Host, headers: &HeaderMap, source: &str) -> GameResult<String> {
     host.check_client(headers)?;
     let token = bearer(headers)?;
     let mut g = host.game.lock().await;
     let actor = g.actor(token)?;
     g.connection(&actor, true);
-    host.seen.lock().await.insert(actor.clone(), Instant::now());
+    host.checkin(&actor, source).await;
     Ok(actor)
 }
 
@@ -241,9 +383,7 @@ async fn inspect(
 ) -> Result<Json<Value>, ApiError> {
     let host = upgrade(&state)?;
     host.check_client(&headers).map_err(err)?;
-    if bearer(&headers).map_err(err)? != host.invitation.admission
-        || host.invitation.expires < now()
-    {
+    if !host.admits_native(bearer(&headers).map_err(err)?) {
         return Err(err("The invitation is no longer valid."));
     }
     let g = host.game.lock().await;
@@ -258,13 +398,13 @@ async fn join(
 ) -> Result<Json<Value>, ApiError> {
     let host = upgrade(&state)?;
     host.check_client(&headers).map_err(err)?;
-    if body.admission != host.invitation.admission || host.invitation.expires < now() {
+    if !host.admits_native(&body.admission) {
         return Err(err("The invitation is no longer valid."));
     }
     let mut game = host.game.lock().await;
     let p = game.join(&body.name).map_err(err)?;
     let v = game.view(&p.id);
-    host.seen.lock().await.insert(p.id.clone(), Instant::now());
+    host.checkin(&p.id, "native_join").await;
     Ok(Json(json!({"token":p.token,"player_id":p.id,"view":v})))
 }
 async fn state(
@@ -272,7 +412,7 @@ async fn state(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let host = upgrade(&state)?;
-    let id = actor(&host, &headers).await.map_err(err)?;
+    let id = actor(&host, &headers, "native_state").await.map_err(err)?;
     let g = host.game.lock().await;
     Ok(Json(g.view(&id)))
 }
@@ -282,7 +422,7 @@ async fn action(
     Json(a): Json<Action>,
 ) -> Result<Json<Value>, ApiError> {
     let host = upgrade(&state)?;
-    let id = actor(&host, &headers).await.map_err(err)?;
+    let id = actor(&host, &headers, "native_action").await.map_err(err)?;
     Ok(Json(host.apply(id, a).await.map_err(err)?))
 }
 
@@ -345,68 +485,45 @@ impl Session {
         } else {
             None
         };
-        let ip = address.unwrap_or_else(local_ip);
-        let parsed: Ipv4Addr = ip.parse().map_err(|_| "Connect to Wi-Fi before hosting.")?;
-        if !parsed.is_private() && !parsed.is_loopback() {
-            return Err("Connect to a local Wi-Fi network first.".into());
-        }
-        let cert = rcgen::generate_simple_self_signed(vec![ip.clone(), "localhost".into()])
-            .map_err(|e| e.to_string())?;
-        let config = axum_server::tls_rustls::RustlsConfig::from_pem(
-            cert.cert.pem().into_bytes(),
-            cert.key_pair.serialize_pem().into_bytes(),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-        let listener = std::net::TcpListener::bind(SocketAddr::new(IpAddr::V4(parsed), 0))
-            .map_err(|e| format!("Cannot host on this network: {e}"))?;
-        listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-        let invitation = Invitation {
-            version: 1,
-            endpoint: format!("https://{ip}:{port}/"),
-            party_id: game.id.clone(),
-            party_name: game.name.clone(),
-            wifi: game.wifi.clone(),
-            admission: Uuid::new_v4().to_string(),
-            certificate: B64.encode(cert.cert.der()),
-            expires: now() + 60 * 60 * 12,
-        };
+        let ip = party_address(&address.unwrap_or_else(local_ip))?;
+        // Keep the party's pinned trust root stable when its IP and TLS leaf change.
+        let key_pair = rcgen::KeyPair::generate().map_err(|e| e.to_string())?;
+        let mut params = rcgen::CertificateParams::default();
+        params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
+        params.key_usages = vec![rcgen::KeyUsagePurpose::KeyCertSign];
+        let cert = params.self_signed(&key_pair).map_err(|e| e.to_string())?;
+        let identity = rcgen::CertifiedKey { cert, key_pair };
+        let (network, listeners) = HostNetwork::prepare(
+            ip,
+            Invitation {
+                version: 1,
+                endpoint: String::new(),
+                party_id: game.id.clone(),
+                party_name: game.name.clone(),
+                wifi: game.wifi.clone(),
+                admission: Uuid::new_v4().to_string(),
+                certificate: B64.encode(identity.cert.der()),
+                expires: now() + 60 * 60 * 12,
+            },
+            assets.as_ref().map(|_| Uuid::new_v4().to_string()),
+            &identity,
+        )?;
+        let invitation = network.invitation.clone();
         let token = game.players[0].token.clone();
         let player_id = game.host.clone();
-        let handle = axum_server::Handle::new();
-        let (web, web_listener) = if let Some(assets) = assets {
-            let (web, listener) = web::prepare(&invitation, assets)?;
-            (Some(web), Some(listener))
-        } else {
-            (None, None)
-        };
         let host = Arc::new(Host {
             game: Mutex::new(game),
             history,
-            invitation: invitation.clone(),
+            identity,
+            network: RwLock::new(network),
             seen: Mutex::new(HashMap::new()),
-            shutdown: handle.clone(),
-            web,
+            diagnostics: std::sync::Mutex::new(VecDeque::new()),
+            wifi_available: AtomicBool::new(true),
+            web: assets.map(web::WebHost::new),
         });
-        if let Some(listener) = web_listener {
-            web::serve(&host, listener);
-        }
+        host.network.read().unwrap().serve(&host, listeners);
+        host.diagnostic("host_started", json!({"browser_enabled":host.web.is_some()}));
         let weak = Arc::downgrade(&host);
-        let router = Router::new()
-            .route("/inspect", get(inspect))
-            .route("/join", post(join))
-            .route("/state", get(state))
-            .route("/action", post(action))
-            .layer(DefaultBodyLimit::max(16 * 1024))
-            .with_state(weak.clone());
-        tokio::spawn(async move {
-            let server = axum_server::from_tcp_rustls(listener, config);
-            let _ = server
-                .handle(handle)
-                .serve(router.into_make_service())
-                .await;
-        });
         tokio::spawn(async move {
             let mut stages = tokio::time::interval(Duration::from_millis(100));
             let mut interval = tokio::time::interval(Duration::from_secs(2));
@@ -421,16 +538,24 @@ impl Session {
                 // Presence and the latest heartbeat must be read under the same game lock.
                 let mut game = host.game.lock().await;
                 if sweep {
-                    let stale: Vec<String> = host
+                    let stale: Vec<_> = host
                         .seen
                         .lock()
                         .await
                         .iter()
-                        .filter(|(_, t)| t.elapsed() > Duration::from_secs(9))
-                        .map(|(id, _)| id.clone())
+                        .filter_map(|(id, t)| {
+                            let age = t.elapsed();
+                            (age > Duration::from_secs(9)).then(|| (id.clone(), age))
+                        })
                         .collect();
-                    for id in stale {
-                        game.connection(&id, false);
+                    for (id, age) in stale {
+                        if game.players.iter().any(|p| p.id == id && p.connected && !p.left) {
+                            host.diagnostic("guest_offline", json!({
+                                "player_id":id, "last_checkin_age_ms":age.as_millis() as u64,
+                                "phase":game.phase, "round":game.round.id
+                            }));
+                            game.connection(&id, false);
+                        }
                     }
                 }
                 if !game.streamlined() {
@@ -542,16 +667,64 @@ impl Session {
         }
         Ok(session)
     }
+    pub fn is_host(&self) -> bool {
+        self.host.is_some()
+    }
+
+    pub fn refresh_host_address(&self, address: &str) -> GameResult<()> {
+        let Some(host) = &self.host else {
+            return Err("Only the host can update the party address.".into());
+        };
+        let ip = party_address(address)?;
+        let mut network = host.network.write().unwrap();
+        if network.ip != ip {
+            let admission = network
+                .browser
+                .as_ref()
+                .map(|browser| browser.admission.clone());
+            let (replacement, listeners) =
+                HostNetwork::prepare(ip, network.invitation.clone(), admission, &host.identity)?;
+            replacement.serve(host, listeners);
+            *network = replacement;
+            host.diagnostic("host_address_changed", json!({}));
+        }
+        Ok(())
+    }
+
+    pub fn diagnostics(&self) -> Option<Value> {
+        let host = self.host.as_ref()?;
+        let party_id = host.network.read().unwrap().invitation.party_id.clone();
+        let events = host.diagnostics.lock().unwrap();
+        Some(json!({"party_id":party_id,"events":*events}))
+    }
+
+    pub fn observe_host_wifi(&self, available: bool) {
+        if let Some(host) = &self.host {
+            if host.wifi_available.swap(available, Ordering::Relaxed) != available {
+                host.diagnostic("host_wifi_changed", json!({"available":available}));
+            }
+        }
+    }
+
     pub fn credentials(&self) -> Value {
-        json!({"invitation":self.invitation(),"native_invitation":self.invitation.encode(),"token":self.token,"player_id":self.player_id,"is_host":self.host.is_some()})
+        let (invitation, native_invitation) = if let Some(host) = &self.host {
+            let network = host.network.read().unwrap();
+            (network.encode(), network.invitation.encode())
+        } else {
+            let invitation = self.invitation.encode();
+            (invitation.clone(), invitation)
+        };
+        json!({"invitation":invitation,"native_invitation":native_invitation,"token":self.token,"player_id":self.player_id,"is_host":self.is_host()})
     }
     pub async fn snapshot(&self) -> GameResult<Value> {
         if let Some(host) = &self.host {
-            if host.web.is_some() {
-                return Ok(web::host_view(host, &self.player_id).await);
-            }
-            let g = host.game.lock().await;
-            Ok(g.view(&self.player_id))
+            let mut view = if host.web.is_some() {
+                web::host_view(host, &self.player_id).await
+            } else {
+                host.game.lock().await.view(&self.player_id)
+            };
+            view["host_invitation"] = json!(self.invitation());
+            Ok(view)
         } else {
             response(
                 self.client
@@ -588,8 +761,8 @@ impl Session {
         }
     }
     pub fn invitation(&self) -> String {
-        if let Some(web) = self.host.as_ref().and_then(|host| host.web.as_ref()) {
-            return web.invitation.encode();
+        if let Some(host) = &self.host {
+            return host.network.read().unwrap().encode();
         }
         self.invitation.encode()
     }
@@ -711,24 +884,24 @@ mod tests {
         .await
         .unwrap();
         let invitation = host.invitation();
-        let outdated = Invitation::parse(&invitation)
-            .unwrap()
+        let invited = Invitation::parse(&invitation).unwrap();
+        let outdated = invited
             .client()
             .unwrap()
-            .get(format!("{}inspect", host.invitation.endpoint))
-            .bearer_auth(&host.invitation.admission)
+            .get(format!("{}inspect", invited.endpoint))
+            .bearer_auth(&invited.admission)
             .send()
             .await
             .unwrap();
         assert_eq!(outdated.status(), StatusCode::BAD_REQUEST);
         // A 1.3.2 client can neither join nor act in a ready-gated game.
-        let client = Invitation::parse(&invitation).unwrap().client().unwrap();
+        let client = invited.client().unwrap();
         for (route, body) in [
-            ("join", json!({"admission":host.invitation.admission,"name":"Old"})),
+            ("join", json!({"admission":invited.admission,"name":"Old"})),
             ("action", json!({"id":"1","round_id":0,"kind":"ready","value":true})),
         ] {
             let refused = client
-                .post(format!("{}{route}", host.invitation.endpoint))
+                .post(format!("{}{route}", invited.endpoint))
                 .header("X-Imposter-Gameplay", "power-cards-v1")
                 .bearer_auth(&host.token)
                 .json(&body)

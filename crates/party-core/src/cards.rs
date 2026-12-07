@@ -506,6 +506,10 @@ pub struct Score {
     /// Role and bet, after card changes (Turncoat, Midas, Double Down,
     /// the Underdog bonus, a Rain Check).
     pub award: Award,
+    /// The dealt role's award before card and Underdog effects.
+    pub original_award: Award,
+    /// Changes to the award, kept separately so recap can name each source.
+    pub adjustments: Vec<Line>,
     pub lines: Vec<Line>,
     /// Joins the Drink/Dare queue.
     pub lost: bool,
@@ -563,43 +567,66 @@ pub fn settle(r: &Round) -> Settled {
         let saved = !correct
             && live(id, "second-opinion")
             && active[id].pick.as_deref() == Some(r.imposter);
-        let mut award = match seat.role {
-            _ if turncoat(id) => Award { base: 4, bet: seat.stake as i32, ..Default::default() },
-            Some(role) => cast::award(role, &facts, correct || saved, seat.side_pick, seat.stake),
-            None => Award::default(),
+        let original_award = seat.role.map_or_else(Award::default, |role| {
+            cast::award(role, &r.facts, correct, seat.side_pick, seat.stake)
+        });
+        let mut award = original_award;
+        let mut adjustments = Vec::new();
+        let mut record = |card: &str, from: &str, points: i32| {
+            adjustments.push(Line { card: card.into(), from: from.into(), points });
         };
-        if saved {
-            // The read counts as right; the bet still settles on the real vote.
-            if let Some(role) = seat.role {
-                award.bet = cast::award(role, &facts, false, seat.side_pick, seat.stake).bet;
+        if turncoat(id) {
+            award = Award { base: 4, bet: seat.stake as i32, ..Default::default() };
+            record("turncoat", id, award.total() - original_award.total());
+        } else if let Some(role) = seat.role {
+            if lw_right && villain(seat.role) {
+                award = cast::award(role, &facts, correct, seat.side_pick, seat.stake);
+                record(LAST_WORD, r.imposter, award.total() - original_award.total());
+            }
+            if saved {
+                // The read counts as right; the bet still settles on the real vote.
+                let before = award.total();
+                let bet = award.bet;
+                award = cast::award(role, &facts, true, seat.side_pick, seat.stake);
+                award.bet = bet;
+                record("second-opinion", id, award.total() - before);
             }
         }
         // Double Down: a winning bet pays double; a lost one costs the usual.
         if live(id, "double-or-nothing") && award.bet > 0 {
+            record("double-or-nothing", id, award.bet);
             award.bet *= 2;
         }
         let underdog = r.underdogs.contains(id);
         if underdog && award.bet > 0 {
+            record("underdog", id, 1);
             award.bet += 1;
         }
         if seat.rain_check && award.bet < 0 {
+            record("rain-check", id, -award.bet);
             award.bet = 0;
         }
         // Midas Touch and Golden Pardon: a lost bet costs nothing.
         if (live(id, "midas-touch") || live(id, "golden-pardon")) && award.bet < 0 {
+            let card = if live(id, "midas-touch") { "midas-touch" } else { "golden-pardon" };
+            record(card, id, -award.bet);
             award.bet = 0;
         }
         if live(id, "midas-touch") {
+            let before = award.total();
             for v in [&mut award.base, &mut award.bluff, &mut award.bonus, &mut award.bet] {
                 if *v > 0 {
                     *v *= 3;
                 }
             }
+            if award.total() != before {
+                record("midas-touch", id, award.total() - before);
+            }
         }
         // An Underdog who loses a bet their points couldn't cover drinks.
         let uncovered = underdog && award.bet < 0 && -award.bet > seat.before;
         let lost = award.lost || uncovered;
-        let mut score = Score { award, lines: vec![], lost };
+        let mut score = Score { award, original_award, adjustments, lines: vec![], lost };
         if live(id, "golden-pardon") && score.lost {
             score.lost = false;
             score.lines.push(Line { card: "golden-pardon".into(), from: id.into(), points: 5 });

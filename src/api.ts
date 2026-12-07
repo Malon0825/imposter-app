@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import { parseInvitation } from "./invitation";
 import { requestId, storage } from "./storage";
+import { errorKind, recordDiagnostic, recordStatePoll } from "./diagnostics";
 
 export const native = isTauri();
 export const webGuest =
@@ -26,6 +27,7 @@ export class ApiError extends Error {
     message: string,
     public code: string,
     public status: number,
+    public failure?: "timeout" | "network" | "invalid_response",
   ) {
     super(message);
   }
@@ -54,6 +56,7 @@ async function post<T>(
 ): Promise<T> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 8000);
+  let receivedResponse = false;
   try {
     const response = await fetch(path, {
       method: "POST",
@@ -63,6 +66,7 @@ async function post<T>(
       cache: "no-store",
       credentials: "omit",
     });
+    receivedResponse = true;
     const value = await response.json();
     if (!response.ok)
       throw new ApiError(
@@ -77,6 +81,7 @@ async function post<T>(
       "Can’t reach the host. Keep this open; if it continues, check the host’s Wi-Fi and that their app is running.",
       "unreachable",
       0,
+      abort.signal.aborted ? "timeout" : receivedResponse ? "invalid_response" : "network",
     );
   } finally {
     clearTimeout(timer);
@@ -267,7 +272,7 @@ async function browserApi<T>(
     browserHeaders(credentials, true),
   );
 }
-export async function api<T>(
+async function request<T>(
   method: string,
   body: Record<string, unknown> = {},
 ): Promise<T> {
@@ -283,8 +288,48 @@ export async function api<T>(
   if (webGuest) return browserApi<T>(method, body);
   return post<T>(`/api/${method}`, body, { "X-Imposter-Dev": "1" });
 }
+export async function api<T>(method: string, body: Record<string, unknown> = {}): Promise<T> {
+  const start = performance.now();
+  const action = (body.action as { kind?: string } | undefined)?.kind;
+  const operation = action && /^[a-z_]{1,40}$/.test(action) ? action : undefined;
+  try {
+    const result = await request<T>(method, body);
+    const elapsed = Math.round(performance.now() - start);
+    if (method === "state") recordStatePoll(elapsed, false);
+    else if (["create", "join", "resume", "recover", "close", "action"].includes(method)) {
+      recordDiagnostic("request_completed", { method, action: operation, elapsed_ms: elapsed });
+    }
+    return result;
+  } catch (error) {
+    const code = error instanceof ApiError && /^[a-z_]{1,40}$/.test(error.code)
+      ? error.code
+      : errorKind(error);
+    const elapsed = Math.round(performance.now() - start);
+    recordDiagnostic("request_failed", {
+      method, action: operation, code, elapsed_ms: elapsed,
+      http_status: error instanceof ApiError ? error.status : undefined,
+      failure: error instanceof ApiError ? error.failure : undefined,
+      online: navigator.onLine, visibility: document.visibilityState,
+    }, `${method}:${operation}:${code}:${error instanceof ApiError ? error.failure : ""}`);
+    if (method === "state") recordStatePoll(elapsed, true);
+    throw error;
+  }
+}
+
+export async function saveLogFile(filename: string, contents: string): Promise<boolean | null> {
+  return native ? invoke("save_log_file", { filename, contents }) : null;
+}
+
 export async function device(operation: string): Promise<DeviceStatus> {
-  if (native) return invoke("native_action", { operation });
+  if (native) {
+    try {
+      return await invoke("native_action", { operation });
+    } catch (error) {
+      const kind = errorKind(error);
+      recordDiagnostic("device_request_failed", { operation, kind }, `device:${operation}:${kind}`);
+      throw error;
+    }
+  }
   if (operation !== "status")
     throw Error("Use your phone’s settings to change Wi-Fi.");
   return {

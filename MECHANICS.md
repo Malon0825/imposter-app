@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-11-30, version 1.3.3.
+Last checked against the code: 2026-12-07, version 1.3.4.
 
 ## Words players see
 
@@ -26,6 +26,7 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 
 - **3–12 players.** Starting needs at least 3; a 13th can't join (`game.rs` `join`). Names are 1–28 characters.
 - **The host's phone owns the game.** State lives in host memory; guests poll. Ending the host process ends the party.
+- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests on 1.3.4 or later can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
 - **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
 - **Session target:** 10, 15, 20, 25 or 30 points, set in the lobby. It locks when the first round starts.
 - **Ending a session:** after a round is scored, if anyone reached the target, the highest score wins. Ties share the win, unless Cardboard Crown breaks them (§8). The phase goes to `session_complete`.
@@ -46,7 +47,7 @@ Phases, in order. "Auto" means the host loop moves on by itself; "host" means th
 8. **`voting`.** Secret ballots (§4). When the last ballot locks, the round resolves (`resolve`).
 9. **`last_word`** (only if a caught Imposter holds Last Word, §8). It lasts 20 s; running out counts as wrong.
 10. **`result_reveal`.** Auto: a 1 s beat, then 2 s of personal result.
-11. **`results`.** Players can lock reports (§5). Host taps Continue (`punish`).
+11. **`results`.** After the personal result, **See the room** opens everyone's outcome, round gain or loss and new Standings total. The personal reveal and Results both count any paid draw in the round gain or loss. Tap a player to inspect the host's settled score sources, including paid draws, role awards, bets, scoring cards, Bounty and report deductions. The breakdown doesn't show private ballot targets, unplayed cards or who filed a report. Host taps Continue (`punish`).
 12. **`punishment`** (if anyone lost). Then **`rankings`**, or **`session_complete`** if the target was reached. Host taps Next round.
 
 Other host controls:

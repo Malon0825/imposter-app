@@ -92,6 +92,7 @@ async fn call(
             s.remove(&b.session_id).await;
             json!({})
         }
+        "diagnostics" => s.get(&b.session_id).await.map_err(err)?.diagnostics().unwrap_or(Value::Null),
         "catalog" => party_core::content::catalog(),
         _ => return Err(err("Unknown method")),
     };

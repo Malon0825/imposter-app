@@ -18,8 +18,18 @@ import {
   webGuest,
   entryInvitation,
   persistentResume,
+  saveLogFile,
   ApiError,
 } from "./api";
+import {
+  archiveHostLog,
+  diagnosticsView,
+  downloadLogs,
+  errorKind,
+  prepareLogExport,
+  recordDiagnostic,
+  type HostLog,
+} from "./diagnostics";
 import { parseInvitation, androidAppLink } from "./invitation";
 import { preferences, requestId } from "./storage";
 import type {
@@ -37,7 +47,8 @@ import type {
 import { Icon } from "./icons";
 import { ROUND_RULES, RandomRulesSwitch, RuleArt, RuleIndicator, RuleReveal } from "./round-rules";
 import { RoleClue, RoleMeaning } from "./role-meaning";
-import { BallotRole, baitDecoy, CAST, CAST_ORDER, CastLineup, castCopy, judgeDoubles, PickChips, RoleBadge, RoleIntel, RoleStage, specials } from "./full-cast";
+import { BallotRole, baitDecoy, CAST, CastLineup, castCopy, judgeDoubles, PickChips, RoleBadge, RoleIntel, RoleStage, specials } from "./full-cast";
+import { RoundScores } from "./round-score";
 import {
   MOTION,
   useDelayedBusy,
@@ -118,13 +129,6 @@ const OUTCOME_HEADLINE: Record<RoundOutcome, string> = {
   escaped: "You escaped",
   caught: "You were caught",
   spotted: "You were spotted",
-};
-const OUTCOME_CHIP: Record<RoundOutcome, string> = {
-  correct: "Got it",
-  wrong: "Wrong",
-  escaped: "Escaped",
-  caught: "Caught",
-  spotted: "Spotted",
 };
 const outcomeHeadline = (o: RoundOutcome, role?: CastRole | null, bait?: boolean) =>
   role === "accomplice" && o === "caught"
@@ -751,8 +755,11 @@ export default function App() {
       device(revealed || handOpen ? "secureScreen" : "allowScreenshots").catch(() => {});
   }, [revealed, handOpen]);
   const reviewRound = useRef<number | null>(null);
-  const [qr, setQr] = useState("");
+  const [qrImage, setQrImage] = useState<{ invitation: string; url: string }>();
   const [showQr, setShowQr] = useState(false);
+  const hostInvitation =
+    view?.host_invitation || (credentials?.is_host ? credentials.invitation : "");
+  const qr = qrImage?.invitation === hostInvitation ? qrImage.url : "";
   const [showRoundSettings, setShowRoundSettings] = useState(false);
   const [skipRule, setSkipRule] = useState<boolean | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -797,6 +804,7 @@ export default function App() {
     if (current.current?.id === v.id && current.current.revision > v.revision)
       return;
     current.current = v;
+    diagnosticsView(v);
     setView(v);
   }, []);
   const adopt = useCallback(
@@ -823,6 +831,7 @@ export default function App() {
     try {
       await fn();
     } catch (e) {
+      recordDiagnostic("operation_error", { kind: errorKind(e) });
       setError(errorText(e));
     } finally {
       pending.current = false;
@@ -874,6 +883,16 @@ export default function App() {
       /* The explicit setup action reports device errors. */
     }
   }, []);
+
+  useEffect(() => {
+    if (status?.platform === "android") {
+      recordDiagnostic("wifi_status", { available: status.wifi });
+    }
+  }, [status?.platform, status?.wifi]);
+
+  useEffect(() => {
+    if (error) recordDiagnostic("error_shown");
+  }, [error]);
 
   useEffect(() => {
     let mounted = true;
@@ -1051,7 +1070,11 @@ export default function App() {
       .catch(() => {});
     try {
       const parsed = parseInvitation(incoming);
-      if (current.current?.id === parsed.native.party_id) return;
+      if (current.current?.id === parsed.native.party_id) {
+        if (disconnected && !current.current.is_host)
+          void execute(() => readInvitation(incoming));
+        return;
+      }
       if (current.current) {
         setConfirm({
           title: "Join another party?",
@@ -1063,10 +1086,10 @@ export default function App() {
                 await act(current.current?.is_host ? "end" : "leave");
               await close();
               setConfirm(null);
-              readInvitation(incoming);
+              await readInvitation(incoming);
             }),
         });
-      } else readInvitation(incoming);
+      } else void execute(() => readInvitation(incoming));
     } catch (e) {
       setError(errorText(e));
     }
@@ -1079,9 +1102,15 @@ export default function App() {
     // player's own screen must not give up first. A phone on a busy Wi-Fi drops
     // the odd request; only a sustained outage is worth interrupting them for.
     let lastOk = Date.now();
+    let lastPollFinished = lastOk;
+    let reconnectReported = false;
     const refresh = async () => {
       if (polling.current) return;
       if (webGuest && document.hidden) return;
+      const idle = Date.now() - lastPollFinished;
+      if (webGuest && idle >= 2500) {
+        recordDiagnostic("state_poll_delayed", { idle_ms: idle });
+      }
       polling.current = true;
       try {
         const v = await api<View>("state", { session_id: sessionId });
@@ -1089,6 +1118,7 @@ export default function App() {
           accept(v);
           setDisconnected(false);
           lastOk = Date.now();
+          reconnectReported = false;
         }
       } catch (e) {
         if (
@@ -1102,10 +1132,15 @@ export default function App() {
           return;
         }
         if (active && Date.now() - lastOk >= 5000) {
+          if (!reconnectReported) {
+            recordDiagnostic("reconnect_detected", { last_ok_age_ms: Date.now() - lastOk });
+            reconnectReported = true;
+          }
           setDisconnected(true);
           setRevealed(false);
         }
       } finally {
+        lastPollFinished = Date.now();
         polling.current = false;
       }
     };
@@ -1185,20 +1220,20 @@ export default function App() {
     };
   }, [refreshDevice]);
   useEffect(() => {
-    if (!credentials?.is_host) return;
+    if (!hostInvitation) return;
     let alive = true;
-    QRCode.toDataURL(credentials.invitation, {
+    QRCode.toDataURL(hostInvitation, {
       width: 700,
       margin: 2,
       errorCorrectionLevel: "M",
       color: { dark: "#141916", light: "#F4F1E8" },
     }).then((url) => {
-      if (alive) setQr(url);
+      if (alive) setQrImage({ invitation: hostInvitation, url });
     });
     return () => {
       alive = false;
     };
-  }, [credentials]);
+  }, [hostInvitation]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2500);
@@ -1240,7 +1275,7 @@ export default function App() {
         const parent: Partial<Record<NonNullable<Page>, Page>> = {
           create: "home",
           host_setup: "create",
-          scan: "home",
+          scan: view ? null : "home",
           invitation: "scan",
           wifi: "scan",
           identity: "wifi",
@@ -1477,12 +1512,38 @@ export default function App() {
     !!view?.private_role &&
     view.round_id === reviewRound.current &&
     !disconnected;
+  const captureHostLog = async () => {
+    if (sessionId && current.current?.is_host) {
+      try {
+        archiveHostLog(await api<HostLog | null>("diagnostics", { session_id: sessionId }));
+      } catch {
+        // Export the local history if the host session is no longer available.
+      }
+    }
+  };
+
+  const exportLogs = () => execute(async () => {
+    if (current.current?.is_host) await captureHostLog();
+    const { filename, contents } = prepareLogExport();
+    const saved = native ? await saveLogFile(filename, contents) : null;
+    if (saved === null) downloadLogs(filename, contents);
+    else if (saved) setNotice("Logs saved");
+  });
+
+  const exportLogsButton = () => (
+    <Button kind="text" disabled={busy} onClick={exportLogs}>
+      Export logs
+    </Button>
+  );
+
   const close = async () => {
+    if (current.current?.is_host) await captureHostLog();
     if (sessionId) await api("close", { session_id: sessionId });
     clearSession();
     setSessionId("");
     setCredentials(null);
     current.current = null;
+    diagnosticsView(null);
     setView(null);
     setDetails(null);
     setDisconnected(false);
@@ -1549,9 +1610,30 @@ export default function App() {
       throw e;
     }
   };
-  const readInvitation = (text: string) => {
+  const readInvitation = async (text: string) => {
     const parsed = parseInvitation(text);
-    if (scanning) void stopScan();
+    if (current.current && current.current.id !== parsed.native.party_id)
+      throw Error("Scan an updated invitation for your current party.");
+    const saved = native ? storedSession() : null;
+    if (saved && !saved.credentials.is_host) {
+      let previous: ReturnType<typeof parseInvitation> | undefined;
+      try {
+        previous = parseInvitation(saved.credentials.invitation);
+      } catch {
+        // An invalid saved invitation cannot identify the returning player.
+      }
+      if (previous?.native.party_id === parsed.native.party_id) {
+        if (previous.native.certificate !== parsed.native.certificate)
+          throw Error("This invitation does not match your saved party.");
+        const session = await api<SessionData>("resume", {
+          ...saved.credentials,
+          invitation: parsed.text,
+        });
+        adopt(session);
+        await api("close", { session_id: saved.session_id }).catch(() => {});
+        return;
+      }
+    }
     setInvitation(parsed.text);
     setDetails(null);
     nav("wifi");
@@ -1583,7 +1665,7 @@ export default function App() {
           );
         document.body.classList.add("camera-active");
         const result = await scan({ windowed: true, formats: [Format.QRCode] });
-        readInvitation(result.content);
+        await readInvitation(result.content);
       } else {
         const detectorClass = (
           window as unknown as {
@@ -1610,7 +1692,7 @@ export default function App() {
           if (scanVideo.current) {
             const codes = await detector.detect(scanVideo.current);
             if (codes[0]) {
-              readInvitation(codes[0].rawValue);
+              await readInvitation(codes[0].rawValue);
               break;
             }
           }
@@ -1892,7 +1974,7 @@ export default function App() {
     ) : null;
   // The room's verdict: a burst when the imposter is caught, a quieter slip
   // when they escape. Shared by the reveal fallback and the top of Results.
-  const verdictCard = (verdict: RoundVerdict, enter: boolean) => (
+  const verdictCard = (verdict: RoundVerdict, enter: boolean, recap = false) => (
     <motion.div
       className={`verdict-card ${verdict.escaped ? "escaped" : "caught"}`}
       initial={enter ? (verdict.escaped ? { rotateY: -70, opacity: 0, x: -18, rotate: -4 } : { rotateY: -70, opacity: 0, scale: 0.94 }) : false}
@@ -1909,7 +1991,7 @@ export default function App() {
         </div>
       </div>
       <Stamp tone="red" slam={enter} delay={0.45} className="verdict-stamp">
-        {verdict.escaped ? "Escaped" : "Guilty"}
+        {verdict.escaped ? "Escaped" : recap ? "Caught" : "Guilty"}
       </Stamp>
     </motion.div>
   );
@@ -1967,6 +2049,18 @@ export default function App() {
               Reconnect this tab
             </Button>
           )}
+          {native && !view?.is_host && (
+            <Button disabled={busy} onClick={() => nav("scan")}>
+              Scan updated invitation
+            </Button>
+          )}
+          {webGuest && !sessionBlocked && (
+            <p className="muted center compact">
+              If the host’s address changed, scan their new QR and choose
+              Reconnect my player.
+            </p>
+          )}
+          {exportLogsButton()}
           <Button
             kind="text"
             onClick={() =>
@@ -2282,7 +2376,12 @@ export default function App() {
               onClick={() => setSound(!sound)}
             />
           </div>
-          {footer(<Button kind="outline" onClick={() => nav(returnPage, -1)}>Close</Button>)}
+          {footer(
+            <>
+              {exportLogsButton()}
+              <Button kind="outline" onClick={() => nav(returnPage, -1)}>Close</Button>
+            </>,
+          )}
         </>
       );
     if (page === "home" || (!view && !page))
@@ -2502,7 +2601,7 @@ export default function App() {
           <Header
             back={() => {
               stopScan();
-              nav("home");
+              nav(view ? null : "home", -1);
             }}
           />
           <h1>Find your party</h1>
@@ -3810,6 +3909,7 @@ export default function App() {
     if (view.phase === "result_reveal") {
       const verdict = view.verdict;
       const mine = verdict?.my_outcome;
+      const roundDelta = verdict?.my_round_delta ?? verdict?.my_delta;
       // Rejoining near the end of a beat shows it at rest rather than replaying.
       const enter = !reduced && visible && (view.reveal?.remaining_ms ?? 0) >= 450;
       return (
@@ -3836,10 +3936,10 @@ export default function App() {
               >
                 {outcomeHeadline(mine, verdict.my_role, baitDecoy(activePlayers.length))}
               </motion.h1>
-              {verdict.my_delta != null && (
-                <div className={`round-points ${verdict.my_delta > 0 ? "lime" : "terra"}`}>
-                  <ScoreValue value={verdict.my_delta} from={enter ? 0 : verdict.my_delta} signed delay={enter ? 0.3 : 0} />{" "}
-                  {Math.abs(verdict.my_delta) === 1 ? "point" : "points"}
+              {roundDelta != null && (
+                <div className={`round-points ${roundDelta > 0 ? "lime" : "terra"}`}>
+                  <ScoreValue value={roundDelta} from={enter ? 0 : roundDelta} signed delay={enter ? 0.3 : 0} />{" "}
+                  {Math.abs(roundDelta) === 1 ? "point" : "points"}
                 </div>
               )}
             </div>
@@ -3864,11 +3964,9 @@ export default function App() {
       const win = score.base > 0;
       const cast = r.cast;
       const myRole = cast?.my_role ?? null;
-      const mine = r.outcomes.find((o) => o.player_id === view.my_id)?.outcome ?? null;
-      const roleName = (id: string) =>
-        cast?.roles[id] ? CAST[cast.roles[id]].name : id === r.imposter_id ? "Imposter" : "Civilian";
-      const rank = (id: string) =>
-        cast?.roles[id] ? CAST_ORDER.indexOf(cast.roles[id]) : Number(id !== r.imposter_id);
+      const ownResult = r.outcomes.find((o) => o.player_id === view.my_id);
+      const mine = ownResult?.outcome ?? null;
+      const recap = ownResult?.score_recap;
       // Role extras that actually paid this round; a caught imposter gains nothing.
       const bonusRows: [string, boolean][] = !cast || score.voided
         ? []
@@ -3883,7 +3981,8 @@ export default function App() {
                   ? [["They came for you", cast.decoy_voted]]
                   : [["Imposter caught", !r.escaped]]
                 : [];
-      const net = score.after - score.before;
+      const before = recap?.before ?? score.before;
+      const net = score.after - before;
       const betLabel = myRole ? CAST[myRole].bet : r.was_imposter ? "Escape bet" : "Confidence bet";
       const showRoom = roomSeen === view.round_id || !mine;
       if (!showRoom) {
@@ -3918,6 +4017,12 @@ export default function App() {
               </motion.div>
               <motion.div variants={recapItem} className="recap-details">
                 <dl className="score-breakdown">
+                  {recap ? recap.lines.map((line, i) => (
+                    <div key={i} className={line.card ? "card-line" : undefined}>
+                      <dt>{line.card ? cardLineLabel({ card: line.card, from: line.from ?? "" }, view.my_id, who) : line.label}</dt>
+                      <dd className={line.points < 0 ? "terra" : line.points ? "" : "muted"}>{line.points ? signed(line.points) : "0"}</dd>
+                    </div>
+                  )) : <>
                   {!score.voided && <div>
                     <dt>
                       {r.was_imposter
@@ -3968,11 +4073,12 @@ export default function App() {
                       </dd>
                     </div>
                   )}
+                  </>}
                 </dl>
                 <div className="personal-score">
                   <span>Your score</span>
                   <strong>
-                    <span className="muted">{score.before}</span> →{" "}
+                    <span className="muted">{before}</span> →{" "}
                     <span className={net < 0 ? "terra" : "lime"}>
                       {score.after}
                     </span>
@@ -4008,74 +4114,18 @@ export default function App() {
               {verdictCard(
                 { imposter_id: r.imposter_id, escaped: r.escaped, tied: !r.accused_id },
                 !reduced && visible,
+                true,
               )}
             </motion.div>
-            <BountyNote view={view} />
-            <CardsReplay view={view} who={who} />
             <motion.section
               variants={recapItem}
-              className="everyone-results"
+              className="everyone-results round-results-scores"
               aria-labelledby="everyone-results-title"
             >
-              <h2 id="everyone-results-title">Everyone’s results</h2>
-              {[...r.outcomes]
-                // The imposter leads (then the cast in role order), then the room in its usual order.
-                .sort((x, y) => rank(x.player_id) - rank(y.player_id))
-                .map((o) => {
-                  const good = goodOutcome(o.outcome);
-                  const me = o.player_id === view.my_id;
-                  return (
-                    <div className={`rank-row outcome-row ${me ? "is-me" : ""}`} key={o.player_id}>
-                      <Avatar player={person(o.player_id)} />
-                      <div className="player-details">
-                        <strong>{playerName(o.player_id)}</strong>
-                        <span>
-                          {roleName(o.player_id)}
-                          {me ? " · You" : ""}
-                        </span>
-                      </div>
-                      {o.outcome && (
-                        <span className={`outcome-chip ${good ? "good" : "bad"}`}>
-                          <Icon name={good ? "check" : "x"} size={14} />
-                          {OUTCOME_CHIP[o.outcome]}
-                        </span>
-                      )}
-                      {o.delta != null && (
-                        <strong className={`outcome-delta ${o.delta > 0 ? "lime" : o.delta < 0 ? "terra" : "muted"}`}>
-                          {o.delta === 0 ? "0" : signed(o.delta)}
-                        </strong>
-                      )}
-                    </div>
-                  );
-                })}
+              <RoundScores result={r} players={view.players} viewer={view.my_id} avatar={(player) => <Avatar player={player} />} />
             </motion.section>
-            {cast && (
-              <motion.ul variants={recapItem} className="cast-callouts" aria-label="Role moments">
-                {cast.judge_tiebreak && <li><Icon name="shield" size={18} />The Judge broke the tie.</li>}
-                {Object.values(cast.roles).includes("accomplice") && (
-                  <li className={cast.accomplice_caught ? "good" : ""}>
-                    <Icon name="search" size={18} />
-                    {cast.accomplice_caught
-                      ? `The Detective spotted ${playerName(Object.keys(cast.roles).find((id) => cast.roles[id] === "accomplice"))}.`
-                      : "The accomplice stayed hidden."}
-                  </li>
-                )}
-                {cast.bait_decoy ? (
-                  <li className={cast.roles[r.accused_id ?? ""] === "decoy" ? "bad" : cast.decoy_voted ? "good" : ""}>
-                    <Icon name="shuffle" size={18} />
-                    {cast.roles[r.accused_id ?? ""] === "decoy"
-                      ? "The room convicted the decoy."
-                      : cast.decoy_voted ? "The decoy drew a vote." : "Nobody took the decoy’s bait."}
-                  </li>
-                ) : (
-                  <li className={cast.decoy_caught ? "bad" : ""}>
-                    <Icon name="shuffle" size={18} />
-                    {cast.decoy_caught ? "The imposter spotted the decoy." : "The decoy blended in."}
-                  </li>
-                )}
-                {cast.pair_bonus && <li className="bad"><Icon name="people" size={18} />The imposter found their accomplice.</li>}
-              </motion.ul>
-            )}
+            <BountyNote view={view} />
+            <CardsReplay view={view} who={who} />
             <motion.div variants={recapItem} className="recap-details">
             <div className="result-pair round-flow-word">
               <div>
@@ -4111,7 +4161,9 @@ export default function App() {
                 </Button>
               ) : <p className="muted center compact" role="status">Report submitted.</p>)}
               {view.is_host ? (
-                <Button disabled={busy} onClick={() => send("punish")}>Continue</Button>
+                <Button className="round-recap-continue" disabled={busy} onClick={() => send("punish")}>
+                  Continue <Icon name="back" size={22} />
+                </Button>
               ) : <p className="muted center compact">Waiting for the host to continue</p>}
             </>,
           )}
@@ -4425,6 +4477,7 @@ export default function App() {
                 <Button kind={view.cards?.story?.plays.length ? "outline" : "primary"} disabled={busy} onClick={() => execute(close)}>
                   Back to home
                 </Button>
+                {exportLogsButton()}
               </>
             ) : view.is_host ? (
               <>
@@ -4441,6 +4494,7 @@ export default function App() {
                 <Button kind="outline" disabled={busy} onClick={askLeave}>
                   End party
                 </Button>
+                {complete && exportLogsButton()}
               </>
             ) : (
               <>
@@ -4451,6 +4505,7 @@ export default function App() {
                   Waiting for {playerName(view.host_id)} to{" "}
                   {complete ? "start the next session" : "choose the next round"}.
                 </p>
+                {complete && exportLogsButton()}
               </>
             ),
           )}
@@ -4869,10 +4924,12 @@ export default function App() {
             </button>
             <h2 id="invitation-title">Bring everyone together</h2>
             <p className="muted">Connect to {view?.wifi} first, then scan.</p>
-            <img
-              src={qr}
-              alt="Scan with your phone’s Camera for browser play, or inside Imposter for app play"
-            />
+            {qr && (
+              <img
+                src={qr}
+                alt="Scan with your phone’s Camera for browser play, or inside Imposter for app play"
+              />
+            )}
             <p className="compact muted qr-guidance">
               Use your phone’s Camera to play in your default browser. Have
               Imposter? Use Join party → Scan invitation in the app. Returning?
@@ -4883,7 +4940,7 @@ export default function App() {
               className="invitation-link"
               aria-label="Party link"
               readOnly
-              value={credentials?.invitation || ""}
+              value={hostInvitation}
               onFocus={(e) => e.currentTarget.select()}
             />
             <Button
@@ -4893,9 +4950,7 @@ export default function App() {
                   let copied = false;
                   try {
                     if (navigator.clipboard?.writeText) {
-                      await navigator.clipboard.writeText(
-                        credentials!.invitation,
-                      );
+                      await navigator.clipboard.writeText(hostInvitation);
                       copied = true;
                     }
                   } catch {

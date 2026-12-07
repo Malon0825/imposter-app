@@ -9,6 +9,19 @@ export interface Player {
   report_penalty: number;
   report_round: number | null;
 }
+export interface ScoreRecap {
+  before: number;
+  after: number;
+  lines: ScoreRecapLine[];
+}
+
+export interface ScoreRecapLine {
+  kind: "pick" | "wrong-pick" | "side-pick" | "role" | "bet" | "draw" | "bounty" | "card" | "report" | "adjustment";
+  label: string;
+  points: number;
+  card?: string;
+  from?: string;
+}
 export interface Topic {
   id: string;
   name: string;
@@ -49,6 +62,8 @@ export interface RoundVerdict {
   /** The viewer's own result; everyone else's opens with the recap. */
   my_outcome?: RoundOutcome | null;
   my_delta?: number | null;
+  /** Change since the start of the round, including any paid draw. */
+  my_round_delta?: number | null;
   my_role?: CastRole | null;
 }
 
@@ -143,6 +158,7 @@ export interface View {
     reason: "incompatible" | "played" | "recent" | "hints" | null;
   } | null;
   reconnect_requests?: { id: string; name: string; code: string }[];
+  host_invitation?: string;
   id: string;
   name: string;
   wifi: string;
@@ -247,6 +263,8 @@ export interface View {
       player_id: string;
       outcome: RoundOutcome | null;
       delta: number | null;
+      /** Public settlement lines, available once the results are revealed. */
+      score_recap?: ScoreRecap | null;
     }[];
   } | null;
   reporting: {

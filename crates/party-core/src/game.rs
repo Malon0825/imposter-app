@@ -16,6 +16,8 @@ use uuid::Uuid;
 
 #[path = "power.rs"]
 mod power;
+#[path = "score_recap.rs"]
+mod score_recap;
 
 pub type GameResult<T> = Result<T, String>;
 pub(crate) const NO_FRESH_TOPICS: &str = "No fresh topics are available with these round settings.";
@@ -52,6 +54,14 @@ pub struct ScoreBreakdown {
     pub cards: Vec<crate::cards::Line>,
     pub penalty: i32,
     pub after: i32,
+    #[serde(skip)]
+    stake: u32,
+    #[serde(skip)]
+    draw_cost: i32,
+    #[serde(skip)]
+    original_award: cast::Award,
+    #[serde(skip)]
+    adjustments: Vec<crate::cards::Line>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Round {
@@ -1505,6 +1515,10 @@ impl Game {
                         voided: a.voided,
                         cards: score.lines.clone(),
                         after: p.points,
+                        stake: self.round.stakes.get(&p.id).copied().unwrap_or(0),
+                        draw_cost: self.round.cards.draw_costs.get(&p.id).copied().unwrap_or(0),
+                        original_award: score.original_award,
+                        adjustments: score.adjustments.clone(),
                         ..Default::default()
                     },
                 );
@@ -1536,6 +1550,8 @@ impl Game {
                     bonus: award.bonus,
                     voided: award.voided,
                     after: p.points,
+                    stake,
+                    original_award: award,
                     ..Default::default()
                 },
             );
@@ -1691,7 +1707,7 @@ impl Game {
                 Some(Role::Accomplice) if facts.accomplice_caught => return Some("spotted"),
                 Some(Role::Decoy) if facts.decoy_caught => return Some("spotted"),
                 // The bait Decoy went too far and took the fall themselves.
-                Some(Role::Decoy) if facts.decoy_convicted => return Some("spotted"),
+                Some(Role::Decoy) if facts.bait_decoy && facts.decoy_convicted => return Some("spotted"),
                 // The accomplice shares the imposter's fate.
                 Some(Role::Accomplice) => return Some(if side_escaped { "escaped" } else { "caught" }),
                 _ => {}
@@ -1709,14 +1725,9 @@ impl Game {
         // else's waits for the recap.
         let verdict = (reveal.as_ref().is_some_and(|v| v["stage"] == "verdict")).then(|| json!({
             "imposter_id":self.round.imposter,"escaped":escaped,"tied":self.round.accused.is_none(),
-            "my_outcome":outcome(actor),"my_delta":delta(actor),"my_role":role_of(actor)
+            "my_outcome":outcome(actor),"my_delta":delta(actor),"my_role":role_of(actor),
+            "my_round_delta":self.round.scores.get(actor).map(|s| s.after - s.before - s.draw_cost)
         }));
-        let outcomes: Vec<Value> = self
-            .round
-            .roster
-            .iter()
-            .map(|id| json!({"player_id":id,"outcome":outcome(id),"delta":delta(id)}))
-            .collect();
         let visible_points = |p: &Player| {
             self.round
                 .pre_score_points
@@ -1735,6 +1746,14 @@ impl Game {
                 "ended",
             ]
             .contains(&self.phase.as_str());
+        let outcomes = if results {
+            self.round.roster.iter().map(|id| json!({
+                "player_id": id, "outcome": outcome(id), "delta": delta(id),
+                "score_recap": self.score_recap(id),
+            })).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let roles = ["roles", "discussion", "voting", "runoff"].contains(&self.phase.as_str())
             && self.round.roster.iter().any(|id| id == actor)
             && me.is_some_and(|p| !p.left);

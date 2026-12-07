@@ -78,6 +78,8 @@ pub(crate) struct CardRound {
     pub ready: BTreeSet<String>,
     /// Who decided in the draw window: Some(card) drew it, None skipped.
     pub decided: BTreeMap<String, Option<String>>,
+    /// Only the points spent, without the identity of the card drawn.
+    pub draw_costs: BTreeMap<String, i32>,
     pub leaders: BTreeSet<String>,
     pub underdogs: BTreeSet<String>,
     pub plays: Vec<PlayRec>,
@@ -218,6 +220,7 @@ impl Game {
         if price > 0 {
             if let Some(p) = self.players.iter_mut().find(|p| p.id == actor) {
                 p.points -= price;
+                self.round.cards.draw_costs.insert(actor.into(), price);
             }
             *self.cards.paid.entry(actor.into()).or_default() += 1;
         }

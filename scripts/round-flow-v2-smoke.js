@@ -153,11 +153,11 @@ async function roundFlowSmoke(hostPage) {
     const result = (await state()).result;
     assert(result.escaped && !result.accused_id, "Dummy vote broke the civilian tie");
     assert(result.outcomes.length === players.length, "Everyone's results left a player out");
-    const ownChip = async (player) => (await player.page.locator(".outcome-row.is-me .outcome-chip").innerText()).trim();
-    assert((await ownChip(civilians[0])) === "Got it", "The correct civilian's row was wrong");
-    assert((await ownChip(imposter)) === "Escaped", "The imposter's row was wrong");
+    const ownOutcome = async (player) => (await player.page.locator(".round-score-person.is-me .round-score-outcome").innerText()).trim();
+    assert((await ownOutcome(civilians[0])) === "Voted for the Imposter", "The correct civilian's row was wrong");
+    assert((await ownOutcome(imposter)) === "Escaped the room’s vote", "The imposter's row was wrong");
     assert(
-      (await hostPage.locator(".everyone-results .outcome-row").count()) === players.length,
+      (await hostPage.locator(".everyone-results .round-score-row").count()) === players.length,
       "Everyone's results did not list the whole room",
     );
     await capture(imposter.page, "escape-recap");

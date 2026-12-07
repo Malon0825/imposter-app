@@ -212,7 +212,38 @@ async function powerCardsSmoke(hostPage) {
     void settled;
 
     // The room: the round's cards turned face up.
+    const hostResult = await call("state", { session_id: host.session_id });
+    const hostScore = hostResult.result.outcomes.find((entry) => entry.player_id === hostResult.my_id).score_recap;
+    const paidDraw = hostTab.locator(".personal-result .score-breakdown").getByText("Paid draw", { exact: true });
+    await paidDraw.waitFor();
+    assert(hostScore.before + hostScore.lines.reduce((n, line) => n + line.points, 0) === hostScore.after, "draw and scoring sources reconcile to the Standings total");
     await button(hostTab, "See the room").click();
+    const reviewer = imposterIndex === 0 ? pages[1] : hostTab;
+    if (reviewer !== hostTab) await button(reviewer, "See the room").click();
+    const recap = reviewer.locator(".round-results-scores");
+    const playerRow = (name) => recap.locator("details").filter({ has: reviewer.getByText(name, { exact: true }) });
+    const imposterEvidence = playerRow(names[imposterIndex]);
+    await imposterEvidence.locator("summary").press("Enter");
+    await imposterEvidence.getByText("Last Word", { exact: true }).waitFor();
+    assert(await imposterEvidence.locator('img[src$="/last-word-sm.webp"]').evaluate(async (image) => {
+      await image.decode();
+      return image.naturalWidth > 0;
+    }), "Last Word uses the existing card art");
+    const secondEvidence = playerRow(names[imposterIndex === 0 ? 1 : 0]);
+    await secondEvidence.locator("summary").click();
+    assert((await recap.locator("details[open]").count()) === 2, "two players can be inspected together");
+    const hostEvidence = playerRow(names[0]);
+    await hostEvidence.getByText("Paid draw", { exact: true }).waitFor();
+    const receipt = await hostEvidence.locator(".round-score-slip").evaluate((slip) => ({
+      width: slip.clientWidth,
+      scrollWidth: slip.scrollWidth,
+      background: getComputedStyle(slip, "::before").backgroundImage,
+    }));
+    assert(receipt.scrollWidth <= receipt.width + 1 && !receipt.background.includes("url("), "the slip fits the phone and uses CSS paper");
+    await recap.screenshot({ path: `${out}/16-score-breakdown.png` });
+    await imposterEvidence.locator("summary").press("Space");
+    assert((await recap.locator("details[open]").count()) === 1, "the receipt closes by keyboard");
+    checks.push("public score sources, original card art and expandable evidence slips");
     await hostTab.locator(".pc-replay li").first().waitFor({ timeout: 10000 });
     assert((await hostTab.locator(".pc-replay li").count()) === 4, "four cards in the replay");
     await hostTab.waitForTimeout(3000);

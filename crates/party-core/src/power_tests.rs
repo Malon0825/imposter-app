@@ -451,6 +451,63 @@ fn underdogs_may_bet_three_whatever_their_points() {
 // ---------------------------------------------------------------- scoring and the Last Word
 
 #[test]
+fn paid_draw_and_bet_stay_in_the_recap_through_the_final_view() {
+    let mut g = party();
+    let host = g.host.clone();
+    g.players[0].points = 5;
+    to_topic(&mut g);
+    act(&mut g, &host, "begin_round", Value::Null).unwrap();
+    act(&mut g, &host, "draw", Value::Null).unwrap();
+    for id in g.round.roster.clone().into_iter().filter(|id| id != &host) {
+        act(&mut g, &id, "skip_draw", Value::Null).unwrap();
+    }
+    act(&mut g, &host, "deal_drawn", Value::Null).unwrap();
+    act(&mut g, &host, "draw_ready", Value::Null).unwrap();
+    let imp = ids(&g)[1].clone();
+    g.force_imposter(&imp);
+    to_discussion(&mut g);
+    g.round.vote_ready.extend(g.round.roster.clone());
+    act(&mut g, &host, "open_vote", Value::Null).unwrap();
+    let mut host_ballot = ballot(&g, &host, &imp);
+    host_ballot["stake"] = json!(1);
+    act(&mut g, &host, "vote", host_ballot).unwrap();
+    let mut imp_ballot = ballot(&g, &imp, &host);
+    imp_ballot["decoy_id"] = json!(role_of(&g, Role::Judge));
+    act(&mut g, &imp, "vote", imp_ballot).unwrap();
+    vote_all(&mut g, |_| imp.clone());
+
+    let reveal = g.round.reveal_at.unwrap();
+    g.advance_reveals(reveal);
+    let verdict = &g.view(&host)["verdict"];
+    let round_delta = verdict["my_round_delta"].as_i64().unwrap();
+    assert_eq!(round_delta, verdict["my_delta"].as_i64().unwrap() - 2);
+    g.advance_reveals(reveal + PERSONAL_BEAT);
+    let receipt = |g: &Game| {
+        g.view(&host)["result"]["outcomes"].as_array().unwrap().iter()
+            .find(|row| row["player_id"] == host).unwrap()["score_recap"].clone()
+    };
+    let settled = receipt(&g);
+    assert_eq!(settled["before"], 5);
+    assert_eq!(settled["after"], 5 + round_delta);
+    let lines = settled["lines"].as_array().unwrap();
+    assert!(lines.iter().any(|line| line["kind"] == "bet" && line["points"] != 0));
+    assert_eq!(lines.iter().map(|line| line["points"].as_i64().unwrap()).sum::<i64>(), round_delta);
+
+    act(&mut g, &host, "punish", Value::Null).unwrap();
+    while g.phase == "punishment" {
+        let turn = g.round.turn + 1;
+        act(&mut g, &host, "skip", json!(turn)).unwrap();
+    }
+    act(&mut g, &host, "setup", Value::Null).unwrap();
+    assert!(g.round.stakes.is_empty());
+    let late = g.join("Late player").unwrap();
+    act(&mut g, &host, "end", Value::Null).unwrap();
+    assert_eq!(receipt(&g), settled);
+    assert!(g.view(&host)["result"]["outcomes"].as_array().unwrap().iter()
+        .all(|row| row["player_id"] != late.id));
+}
+
+#[test]
 fn card_awards_land_in_the_score_breakdown() {
     let mut g = party();
     let imp = to_roles(&mut g);

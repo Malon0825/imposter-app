@@ -7,8 +7,7 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use std::{collections::BTreeMap, path::Path};
-use tokio::sync::Notify;
+use std::{collections::BTreeMap, net::SocketAddr, path::Path};
 
 pub type WebAsset = Bytes;
 pub type WebAssets = BTreeMap<String, Bytes>;
@@ -107,8 +106,6 @@ impl SharedInvitation {
 }
 
 pub(super) struct WebHost {
-    pub invitation: SharedInvitation,
-    pub shutdown: Arc<Notify>,
     assets: Arc<WebAssets>,
     sessions: Mutex<BrowserSessions>,
     rates: Mutex<HashMap<IpAddr, (Instant, u32)>>,
@@ -136,42 +133,21 @@ struct BrowserPlayer {
     controller: String,
 }
 
-pub(super) fn prepare(
-    native: &Invitation,
-    assets: Arc<WebAssets>,
-) -> GameResult<(WebHost, tokio::net::TcpListener)> {
-    let native_url = url::Url::parse(&native.endpoint).map_err(|e| e.to_string())?;
-    let ip: Ipv4Addr = native_url
-        .host_str()
-        .unwrap()
-        .parse()
-        .map_err(|_| "Invalid Wi-Fi address.")?;
-    let socket = std::net::TcpListener::bind((ip, 0))
-        .map_err(|e| format!("Cannot start browser joining: {e}"))?;
-    socket.set_nonblocking(true).map_err(|e| e.to_string())?;
-    let port = socket.local_addr().map_err(|e| e.to_string())?.port();
-    let listener = tokio::net::TcpListener::from_std(socket).map_err(|e| e.to_string())?;
-    Ok((
-        WebHost {
-            invitation: SharedInvitation {
-                version: 2,
-                native: native.clone(),
-                browser: BrowserInvitation {
-                    endpoint: format!("http://{ip}:{port}/"),
-                    admission: Uuid::new_v4().to_string(),
-                },
-            },
-            shutdown: Arc::new(Notify::new()),
+impl WebHost {
+    pub(super) fn new(assets: Arc<WebAssets>) -> Self {
+        Self {
             assets,
             sessions: Mutex::new(BrowserSessions::default()),
             rates: Mutex::new(HashMap::new()),
-        },
-        listener,
-    ))
+        }
+    }
 }
-pub(super) fn serve(host: &Arc<Host>, listener: tokio::net::TcpListener) {
+pub(super) fn serve(
+    host: &Arc<Host>,
+    listener: tokio::net::TcpListener,
+    shutdown: Arc<tokio::sync::Notify>,
+) {
     let weak = Arc::downgrade(host);
-    let shutdown = host.web.as_ref().unwrap().shutdown.clone();
     let router = Router::new()
         .route("/guest/bootstrap", post(bootstrap))
         .route("/guest/join", post(browser_join))
@@ -212,7 +188,15 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
             "The host closed this party.",
         );
     };
-    let site = &web(&host).invitation.browser.endpoint;
+    let site = host
+        .network
+        .read()
+        .unwrap()
+        .browser
+        .as_ref()
+        .unwrap()
+        .endpoint
+        .clone();
     let expected = site.trim_end_matches('/');
     let authority = expected.trim_start_matches("http://");
     if request
@@ -270,8 +254,29 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
             );
         }
     }
+    let route = match request.uri().path() {
+        "/guest/bootstrap" => Some("bootstrap"),
+        "/guest/join" => Some("join"),
+        "/guest/resume" => Some("resume"),
+        "/guest/recover" => Some("recover"),
+        "/guest/state" => Some("state"),
+        "/guest/action" => Some("action"),
+        _ => None,
+    };
     drop(host);
+    let started = Instant::now();
     let mut response = next.run(request).await;
+    if let Some(route) = route {
+        let elapsed = started.elapsed();
+        let status = response.status();
+        if status.is_client_error() || status.is_server_error() || elapsed >= Duration::from_millis(500) {
+            if let Some(host) = state.upgrade() {
+                host.diagnostic("browser_response", json!({
+                    "route":route, "status":status.as_u16(), "elapsed_ms":elapsed.as_millis() as u64
+                }));
+            }
+        }
+    }
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(
@@ -290,10 +295,10 @@ struct Admission {
     admission: String,
 }
 fn valid_admission(host: &Host, party_id: &str, admission: &str) -> bool {
-    let invitation = &web(host).invitation;
-    invitation.native.party_id == party_id
-        && invitation.browser.admission == admission
-        && invitation.native.expires >= now()
+    let network = host.network.read().unwrap();
+    network.invitation.party_id == party_id
+        && network.browser.as_ref().unwrap().admission == admission
+        && network.invitation.expires >= now()
 }
 async fn bootstrap(State(state): State<HostState>, Json(body): Json<Admission>) -> Response {
     let Ok(host) = upgrade(&state) else {
@@ -321,7 +326,7 @@ fn uuid(text: &str) -> bool {
     Uuid::parse_str(text).is_ok()
 }
 fn credentials(host: &Host, token: &str, player: &BrowserPlayer, view: Value) -> Value {
-    json!({"session_id":player.player_id,"credentials":{"invitation":web(host).invitation.encode(),"token":token,"player_id":player.player_id,"is_host":false},"view":view})
+    json!({"session_id":player.player_id,"credentials":{"invitation":host.network.read().unwrap().encode(),"token":token,"player_id":player.player_id,"is_host":false},"view":view})
 }
 
 pub(super) async fn host_view(host: &Host, player_id: &str) -> Value {
@@ -497,7 +502,7 @@ async fn recover(State(state): State<HostState>, Json(body): Json<Recover>) -> R
                 player.controller = body.controller;
                 game.connection(&id, true);
                 let result = credentials(&host, &token, player, game.view(&id));
-                host.seen.lock().await.insert(id, Instant::now());
+                host.checkin(&id, "browser_recover").await;
                 return Json(json!({"status":"approved","session":result})).into_response();
             }
             RecoveryDecision::Pending => {}
@@ -558,7 +563,7 @@ async fn browser_join(State(state): State<HostState>, Json(body): Json<BrowserJo
         let id = player.player_id.clone();
         game.connection(&id, true);
         let result = credentials(&host, &token, player, game.view(&id));
-        host.seen.lock().await.insert(id, Instant::now());
+        host.checkin(&id, "browser_join_retry").await;
         return Json(result).into_response();
     }
     if game.phase != "ended"
@@ -590,7 +595,7 @@ async fn browser_join(State(state): State<HostState>, Json(body): Json<BrowserJo
         .joins
         .insert(body.request_id, (body.name, token.clone()));
     sessions.players.insert(token, browser_player);
-    host.seen.lock().await.insert(player.id, Instant::now());
+    host.checkin(&player.id, "browser_join").await;
     Json(result).into_response()
 }
 #[derive(Deserialize)]
@@ -607,7 +612,8 @@ async fn resume(
     let Ok(host) = upgrade(&state) else {
         return error(StatusCode::GONE, "party_closed", "This party closed.");
     };
-    if body.party_id != host.invitation.party_id || !uuid(&body.controller) {
+    if body.party_id != host.network.read().unwrap().invitation.party_id || !uuid(&body.controller)
+    {
         return bad("Invalid saved party.");
     }
     let Ok(token) = bearer(&headers) else {
@@ -642,7 +648,7 @@ async fn resume(
     game.connection(&player.player_id, true);
     let id = player.player_id.clone();
     let result = credentials(&host, token, player, game.view(&id));
-    host.seen.lock().await.insert(id, Instant::now());
+    host.checkin(&id, "browser_resume").await;
     Json(result).into_response()
 }
 /// What a browser guest may send. Everything else (start, settings, deal
@@ -673,11 +679,11 @@ async fn browser_request(state: HostState, headers: HeaderMap, action: Option<Ac
     let Ok(host) = upgrade(&state) else {
         return error(StatusCode::GONE, "party_closed", "This party closed.");
     };
-    if headers
+    let party_matches = headers
         .get("x-imposter-party")
         .and_then(|v| v.to_str().ok())
-        != Some(host.invitation.party_id.as_str())
-    {
+        == Some(host.network.read().unwrap().invitation.party_id.as_str());
+    if !party_matches {
         return error(
             StatusCode::UNAUTHORIZED,
             "no_player",
@@ -720,7 +726,8 @@ async fn browser_request(state: HostState, headers: HeaderMap, action: Option<Ac
         );
     }
     game.connection(&id, true);
-    host.seen.lock().await.insert(id.clone(), Instant::now());
+    host.checkin(&id, if action.is_some() { "browser_action" } else { "browser_state" })
+        .await;
     if let Some(action) = action {
         if !GUEST_ACTIONS.contains(&action.kind.as_str()) {
             return error(
@@ -873,6 +880,141 @@ mod tests {
             .send()
             .await
             .unwrap()
+    }
+    #[tokio::test]
+    async fn router_restart_restores_existing_party_at_the_new_address() {
+        let host = host().await;
+        let invite = SharedInvitation::parse(&host.invitation()).unwrap();
+        let client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap();
+        let native = Session::join(&host.invitation(), "Sam").await.unwrap();
+        let controller = Uuid::new_v4().to_string();
+        let player = joined(&client, &invite, "Mia", &controller).await;
+        let id = player["credentials"]["player_id"].as_str().unwrap();
+        let state = host.host.as_ref().unwrap();
+        let original_role = {
+            let mut game = state.game.lock().await;
+            for player in &mut game.players {
+                player.ready = true;
+                player.points = 7;
+            }
+            game.apply(&host.player_id, &command(0, "start", Value::Null))
+                .unwrap();
+            for voter in game.round.roster.clone() {
+                game.apply(&voter, &command(1, "topic_vote", json!(["food"])))
+                    .unwrap();
+            }
+            game.apply(&host.player_id, &command(1, "begin_round", Value::Null))
+                .unwrap();
+            for voter in game.round.roster.clone() {
+                game.apply(&voter, &command(1, "role_ready", Value::Null))
+                    .unwrap();
+            }
+            for voter in [&native.player_id, id] {
+                game.apply(voter, &command(1, "vote_ready", json!(true)))
+                    .unwrap();
+            }
+            game.apply(&host.player_id, &command(1, "open_vote", Value::Null))
+                .unwrap();
+            game.apply(id, &command(1, "vote", json!(host.player_id)))
+                .unwrap();
+            game.view(id)["private_role"].clone()
+        };
+        // Advance the last successful guest heartbeats by five minutes and
+        // let the real presence sweep pause the interrupted ballot.
+        for seen in state.seen.lock().await.values_mut() {
+            *seen -= Duration::from_secs(300);
+        }
+        tokio::time::timeout(Duration::from_secs(4), async {
+            loop {
+                let view = host.snapshot().await.unwrap();
+                if view["paused"] == true
+                    && view["players"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .filter(|p| p["id"] != host.player_id)
+                        .all(|p| p["connected"] == false)
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(host.refresh_host_address("").is_err());
+        host.refresh_host_address("127.0.0.1").unwrap();
+        assert_eq!(host.invitation(), invite.encode());
+
+        host.refresh_host_address("127.0.0.2").unwrap();
+        let view = host.snapshot().await.unwrap();
+        let new_invite =
+            SharedInvitation::parse(view["host_invitation"].as_str().unwrap()).unwrap();
+        assert_eq!(new_invite.native.party_id, invite.native.party_id);
+        assert_eq!(new_invite.native.certificate, invite.native.certificate);
+        assert_eq!(new_invite.native.admission, invite.native.admission);
+        assert_eq!(new_invite.browser.admission, invite.browser.admission);
+        assert!(new_invite.browser.endpoint.starts_with("http://127.0.0.2:"));
+        client
+            .get(format!("{}join", new_invite.browser.endpoint))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+
+        let resumed = Session::resume(&new_invite.encode(), &native.token, &native.player_id)
+            .await
+            .unwrap();
+        assert_eq!(resumed.snapshot().await.unwrap()["my_id"], native.player_id);
+        let body = recovery_body(&new_invite, "Mia");
+        let pending: Value = recovery(&client, &new_invite, body.clone())
+            .await
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(pending["status"], "pending");
+        let review = host.snapshot().await.unwrap()["reconnect_requests"][0]["id"].clone();
+        host.send(command(1, "approve_reconnect", review))
+            .await
+            .unwrap();
+        let resumed: Value = recovery(&client, &new_invite, body)
+            .await
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let resumed = &resumed["session"]["view"];
+        assert_eq!(resumed["my_id"], id);
+        assert_eq!(resumed["round_id"], 1);
+        assert_eq!(resumed["private_role"], original_role);
+        assert_eq!(resumed["paused"], false);
+        assert_eq!(resumed["my_vote"], host.player_id);
+        let players = resumed["players"].as_array().unwrap();
+        assert_eq!(players.len(), 3);
+        assert!(players
+            .iter()
+            .all(|p| p["points"] == 7 && p["connected"] == true));
+        let log = host.diagnostics().unwrap();
+        assert_eq!(log["party_id"], invite.native.party_id);
+        let events = log["events"].as_array().unwrap();
+        assert!(events.iter().any(|entry| entry["event"] == "guest_offline"
+            && entry["data"]["player_id"] == id));
+        assert!(events.iter().any(|entry| entry["event"] == "guest_checkin_gap"
+            && entry["data"]["source"] == "browser_recover"
+            && entry["data"]["player_id"] == id
+            && entry["data"]["gap_ms"].as_u64().unwrap() >= 300_000));
+        assert!(events.iter().any(|entry| entry["event"] == "host_address_changed"));
+        assert!(!log.to_string().contains(&invite.native.admission));
+        assert!(!log.to_string().contains(player["credentials"]["token"].as_str().unwrap()));
+        assert!(native.diagnostics().is_none());
     }
     #[tokio::test]
     async fn host_approved_recovery_preserves_identity_role_score_and_locked_vote() {
