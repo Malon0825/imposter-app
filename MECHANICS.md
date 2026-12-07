@@ -26,6 +26,7 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 
 - **3–12 players.** Starting needs at least 3; a 13th can't join (`game.rs` `join`). Names are 1–28 characters.
 - **The host's phone owns the game.** State lives in host memory; guests poll. Ending the host process ends the party.
+- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests on 1.3.4 or later can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
 - **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
 - **Session target:** 10, 15, 20, 25 or 30 points, set in the lobby. It locks when the first round starts.
 - **Ending a session:** after a round is scored, if anyone reached the target, the highest score wins. Ties share the win, unless Cardboard Crown breaks them (§8). The phase goes to `session_complete`.
