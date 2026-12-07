@@ -41,7 +41,7 @@ impl Game {
         let facts = round.cast_facts.unwrap_or_default();
         let award = score.original_award;
         let correct = round.original.get(id) == Some(&round.imposter);
-        let draw = round.cards.draw_costs.get(id).copied().unwrap_or(0);
+        let draw = score.draw_cost;
         let mut lines = Vec::new();
 
         if draw > 0 {
@@ -113,7 +113,7 @@ impl Game {
                 award.bluff,
             ));
         }
-        if round.stakes.get(id).is_some_and(|&stake| stake > 0) {
+        if score.stake > 0 {
             let label = match award.bet.cmp(&0) {
                 std::cmp::Ordering::Greater => "Winning bet",
                 std::cmp::Ordering::Less => "Lost bet",

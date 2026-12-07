@@ -3909,6 +3909,7 @@ export default function App() {
     if (view.phase === "result_reveal") {
       const verdict = view.verdict;
       const mine = verdict?.my_outcome;
+      const roundDelta = verdict?.my_round_delta ?? verdict?.my_delta;
       // Rejoining near the end of a beat shows it at rest rather than replaying.
       const enter = !reduced && visible && (view.reveal?.remaining_ms ?? 0) >= 450;
       return (
@@ -3935,10 +3936,10 @@ export default function App() {
               >
                 {outcomeHeadline(mine, verdict.my_role, baitDecoy(activePlayers.length))}
               </motion.h1>
-              {verdict.my_delta != null && (
-                <div className={`round-points ${verdict.my_delta > 0 ? "lime" : "terra"}`}>
-                  <ScoreValue value={verdict.my_delta} from={enter ? 0 : verdict.my_delta} signed delay={enter ? 0.3 : 0} />{" "}
-                  {Math.abs(verdict.my_delta) === 1 ? "point" : "points"}
+              {roundDelta != null && (
+                <div className={`round-points ${roundDelta > 0 ? "lime" : "terra"}`}>
+                  <ScoreValue value={roundDelta} from={enter ? 0 : roundDelta} signed delay={enter ? 0.3 : 0} />{" "}
+                  {Math.abs(roundDelta) === 1 ? "point" : "points"}
                 </div>
               )}
             </div>

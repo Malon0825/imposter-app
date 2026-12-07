@@ -315,6 +315,26 @@ fn public_recap_explains_the_detectives_partial_score_without_exposing_the_ballo
 }
 
 #[test]
+fn accused_full_cast_decoy_keeps_their_correct_vote_outcome() {
+    let mut g = party(6);
+    deal(&mut g);
+    let imp = who(&g, Role::Imposter);
+    let acc = who(&g, Role::Accomplice);
+    let decoy = who(&g, Role::Decoy);
+    let judge = who(&g, Role::Judge);
+    ballot(&mut g, &decoy, &[(&imp, json!({
+        "player_id": acc, "stake": 0, "accomplice_id": acc, "decoy_id": judge
+    }))]);
+    let view = g.view(&decoy);
+    let row = view["result"]["outcomes"].as_array().unwrap().iter()
+        .find(|row| row["player_id"] == decoy).unwrap();
+    assert_eq!(view["result"]["accused_id"], decoy);
+    assert_eq!(row["outcome"], "correct");
+    assert_eq!(row["score_recap"]["after"], 1);
+    assert!(!g.round.queue.contains(&decoy));
+}
+
+#[test]
 fn party_weights_rotate_every_role_and_never_lock_anyone_out() {
     let mut g = party(6);
     g.round.roster = g.players.iter().map(|p| p.id.clone()).collect();

@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-11-30, version 1.3.3.
+Last checked against the code: 2026-12-07, version 1.3.4.
 
 ## Words players see
 
@@ -46,7 +46,7 @@ Phases, in order. "Auto" means the host loop moves on by itself; "host" means th
 8. **`voting`.** Secret ballots (§4). When the last ballot locks, the round resolves (`resolve`).
 9. **`last_word`** (only if a caught Imposter holds Last Word, §8). It lasts 20 s; running out counts as wrong.
 10. **`result_reveal`.** Auto: a 1 s beat, then 2 s of personal result.
-11. **`results`.** After the personal result, **See the room** opens everyone's outcome, round gain or loss and new Standings total. Tap a player to inspect the host's settled score sources, including paid draws, role awards, bets, scoring cards, Bounty and report deductions. The breakdown doesn't show private ballot targets, unplayed cards or who filed a report. Host taps Continue (`punish`).
+11. **`results`.** After the personal result, **See the room** opens everyone's outcome, round gain or loss and new Standings total. The personal reveal and Results both count any paid draw in the round gain or loss. Tap a player to inspect the host's settled score sources, including paid draws, role awards, bets, scoring cards, Bounty and report deductions. The breakdown doesn't show private ballot targets, unplayed cards or who filed a report. Host taps Continue (`punish`).
 12. **`punishment`** (if anyone lost). Then **`rankings`**, or **`session_complete`** if the target was reached. Host taps Next round.
 
 Other host controls:

@@ -62,6 +62,8 @@ export interface RoundVerdict {
   /** The viewer's own result; everyone else's opens with the recap. */
   my_outcome?: RoundOutcome | null;
   my_delta?: number | null;
+  /** Change since the start of the round, including any paid draw. */
+  my_round_delta?: number | null;
   my_role?: CastRole | null;
 }
 
