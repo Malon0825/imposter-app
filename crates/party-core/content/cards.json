@@ -423,7 +423,7 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Pick two players. Secretly see if each one is on the good side or the Imposter's side.",
+        "en": "Pick two players. Secretly see if each one is on the Civilian side or the Imposter side.",
         "fil": "Pumili ng dalawang ibang player. Ikaw lang ang makakakita kung sa mga sibilyan o sa Imposter kampi ang bawat isa."
       },
       "ratings": {
@@ -986,7 +986,7 @@
       "needs_bet": false,
       "hidden_for_last_voter": false,
       "text": {
-        "en": "Pick a player. Everyone sees if they are on the good side or the Imposter's side.",
+        "en": "Pick a player. Everyone sees if they are on the Civilian side or the Imposter side.",
         "fil": "Pumili ng player. Makikita ng lahat kung sa mga sibilyan o sa Imposter siya kampi."
       },
       "ratings": {
