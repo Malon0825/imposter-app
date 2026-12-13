@@ -1,6 +1,16 @@
 {
  "version": 1,
  "files": {
+  "beret-caught.webp": {
+   "bytes": 117934,
+   "w": 720,
+   "h": 1080
+  },
+  "beret-cheer.webp": {
+   "bytes": 119754,
+   "w": 720,
+   "h": 1080
+  },
   "beret-portrait.webp": {
    "bytes": 21012,
    "w": 320,
@@ -8,6 +18,11 @@
   },
   "beret-seat.webp": {
    "bytes": 62624,
+   "w": 480,
+   "h": 720
+  },
+  "beret-talk.webp": {
+   "bytes": 67402,
    "w": 480,
    "h": 720
   },
@@ -36,6 +51,16 @@
    "w": 480,
    "h": 720
   },
+  "brooch-caught.webp": {
+   "bytes": 93928,
+   "w": 720,
+   "h": 1080
+  },
+  "brooch-cheer.webp": {
+   "bytes": 98870,
+   "w": 720,
+   "h": 1080
+  },
   "brooch-portrait.webp": {
    "bytes": 21950,
    "w": 320,
@@ -43,6 +68,11 @@
   },
   "brooch-seat.webp": {
    "bytes": 57052,
+   "w": 480,
+   "h": 720
+  },
+  "brooch-talk.webp": {
+   "bytes": 57676,
    "w": 480,
    "h": 720
   },
@@ -466,6 +496,16 @@
    "w": 480,
    "h": 720
   },
+  "cravat-caught.webp": {
+   "bytes": 105566,
+   "w": 720,
+   "h": 1080
+  },
+  "cravat-cheer.webp": {
+   "bytes": 109406,
+   "w": 720,
+   "h": 1080
+  },
   "cravat-portrait.webp": {
    "bytes": 21880,
    "w": 320,
@@ -473,6 +513,11 @@
   },
   "cravat-seat.webp": {
    "bytes": 58314,
+   "w": 480,
+   "h": 720
+  },
+  "cravat-talk.webp": {
+   "bytes": 60976,
    "w": 480,
    "h": 720
   },
@@ -536,6 +581,16 @@
    "w": 128,
    "h": 128
   },
+  "glasses-caught.webp": {
+   "bytes": 87712,
+   "w": 720,
+   "h": 1080
+  },
+  "glasses-cheer.webp": {
+   "bytes": 90444,
+   "w": 720,
+   "h": 1080
+  },
   "glasses-portrait.webp": {
    "bytes": 16512,
    "w": 320,
@@ -543,6 +598,11 @@
   },
   "glasses-seat.webp": {
    "bytes": 46890,
+   "w": 480,
+   "h": 720
+  },
+  "glasses-talk.webp": {
+   "bytes": 51156,
    "w": 480,
    "h": 720
   },
@@ -636,6 +696,16 @@
    "w": 480,
    "h": 720
   },
+  "monocle-caught.webp": {
+   "bytes": 167598,
+   "w": 720,
+   "h": 1080
+  },
+  "monocle-cheer.webp": {
+   "bytes": 168648,
+   "w": 720,
+   "h": 1080
+  },
   "monocle-portrait.webp": {
    "bytes": 24150,
    "w": 320,
@@ -646,6 +716,21 @@
    "w": 480,
    "h": 720
   },
+  "monocle-talk.webp": {
+   "bytes": 96160,
+   "w": 480,
+   "h": 720
+  },
+  "moustache-caught.webp": {
+   "bytes": 101016,
+   "w": 720,
+   "h": 1080
+  },
+  "moustache-cheer.webp": {
+   "bytes": 102170,
+   "w": 720,
+   "h": 1080
+  },
   "moustache-portrait.webp": {
    "bytes": 21340,
    "w": 320,
@@ -653,6 +738,11 @@
   },
   "moustache-seat.webp": {
    "bytes": 58772,
+   "w": 480,
+   "h": 720
+  },
+  "moustache-talk.webp": {
+   "bytes": 56648,
    "w": 480,
    "h": 720
   },
@@ -959,8 +1049,11 @@
  },
  "groups": {
   "look:beret": [
+   "beret-caught.webp",
+   "beret-cheer.webp",
    "beret-portrait.webp",
-   "beret-seat.webp"
+   "beret-seat.webp",
+   "beret-talk.webp"
   ],
   "look:bowtie": [
    "bowtie-caught.webp",
@@ -970,8 +1063,11 @@
    "bowtie-talk.webp"
   ],
   "look:brooch": [
+   "brooch-caught.webp",
+   "brooch-cheer.webp",
    "brooch-portrait.webp",
-   "brooch-seat.webp"
+   "brooch-seat.webp",
+   "brooch-talk.webp"
   ],
   "cards": [
    "card-anonymous-tip-sm.webp",
@@ -1062,8 +1158,11 @@
    "carnation-talk.webp"
   ],
   "look:cravat": [
+   "cravat-caught.webp",
+   "cravat-cheer.webp",
    "cravat-portrait.webp",
-   "cravat-seat.webp"
+   "cravat-seat.webp",
+   "cravat-talk.webp"
   ],
   "end": [
    "end-crown.webp",
@@ -1113,8 +1212,11 @@
    "room-table.webp"
   ],
   "look:glasses": [
+   "glasses-caught.webp",
+   "glasses-cheer.webp",
    "glasses-portrait.webp",
-   "glasses-seat.webp"
+   "glasses-seat.webp",
+   "glasses-talk.webp"
   ],
   "look:leather": [
    "leather-caught.webp",
@@ -1124,12 +1226,18 @@
    "leather-talk.webp"
   ],
   "look:monocle": [
+   "monocle-caught.webp",
+   "monocle-cheer.webp",
    "monocle-portrait.webp",
-   "monocle-seat.webp"
+   "monocle-seat.webp",
+   "monocle-talk.webp"
   ],
   "look:moustache": [
+   "moustache-caught.webp",
+   "moustache-cheer.webp",
    "moustache-portrait.webp",
-   "moustache-seat.webp"
+   "moustache-seat.webp",
+   "moustache-talk.webp"
   ],
   "look:newsboy": [
    "newsboy-caught.webp",
