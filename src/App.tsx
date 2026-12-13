@@ -1268,6 +1268,8 @@ export default function App() {
         setClueEditor(null);
         return;
       }
+      const panel = document.querySelector<HTMLButtonElement>('.v2-overlay .v2-panel-head button');
+      if (panel) { panel.click(); return; }
       if (scanning) {
         void stopScan();
         return;
@@ -3010,7 +3012,7 @@ export default function App() {
       );
     if (!view) return null;
     if (disconnected) return reconnect();
-    if (showPauseScreen && !reviewingCard)
+    if (showPauseScreen && !reviewingCard && !(v2 && V2_PHASES.has(view.phase)))
       return (
         <>
           <Header
@@ -3076,22 +3078,18 @@ export default function App() {
         roomSeen: roomSeen === view.round_id,
         seeRoom: () => setRoomSeen(view.round_id),
         report: () => { setReportTargets([]); setReportOpen(true); },
+        invite: () => setShowQr(true),
+        paused: showPauseScreen,
+        skipRound: askAbandon,
+        closeSecret: () => setRevealed(false),
+        recheck: () => { reviewRound.current = view.round_id; setRevealed(false); nav("secret"); },
         openHelp: help,
         askLeave,
         openHand: () => setHandOpen(true),
         editClue,
         hostSettings: view.is_host ? (
-          <div className="actions v2-settings">
-            <Button
-              kind="outline"
-              disabled={busy || view.score_session.started}
-              onClick={() => {
-                setTargetScore(view.score_session.target);
-                nav("session_setup");
-              }}
-            >
-              Points to win · {view.score_session.target}
-            </Button>
+          <div className="v2-settings">
+            {view.phase === "lobby" && (
             <Button
               kind="outline"
               onClick={() => {
@@ -3101,11 +3099,12 @@ export default function App() {
             >
               {view.deck_status?.reason ? "Enable more topics" : "Topics"}
             </Button>
+            )}
             {view.phase === "lobby" && kickoffToggle}
             {view.phase === "lobby" && <PowerCardsSwitch view={view} send={send} busy={busy} />}
             {view.deck_status?.reason && <p className="muted center" role="status">{deckMessage}</p>}
             <Button kind="outline" onClick={openRoundSettings}>
-              Session settings
+              {canSkipRound ? "Round controls" : "Rules and word deck"}
             </Button>
             {qr && (
               <Button kind="outline" onClick={() => setShowQr(true)}>
@@ -4650,7 +4649,7 @@ export default function App() {
       ? "turn"
           : "phase";
   return (
-    <div className={`app-shell ${scanning ? "is-scanning" : ""}`}>
+    <div className={`app-shell ${v2 ? "illustrated-shell" : ""} ${scanning ? "is-scanning" : ""}`}>
       <AnimatePresence mode="wait" initial={false} custom={direction}>
         <ScreenTransition
           key={screenKey}

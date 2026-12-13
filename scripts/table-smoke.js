@@ -45,7 +45,16 @@ async function table(page) {
       await page.goto(base+"/?ui=v2");
       await page.locator(".v2-seat-box").first().waitFor();
       await capture("08-lobby-host-"+size);
-      if(size===6)rates.push(["lobby",await rate()]);
+      if(size===6) {
+        rates.push(["lobby",await rate()]);
+        for(const [name,file] of [["Settings","09-settings"],["Players","26-players"],["How to play","27-help"]]) {
+          await page.getByRole("button",{name,exact:true}).first().click();
+          await page.getByRole("dialog").waitFor();
+          await capture(file);
+          await page.keyboard.press("Escape");
+          await page.getByRole("dialog").waitFor({state:"hidden"});
+        }
+      }
       if(size>6||size===3)continue;
       for(const s of all.slice(1))await act(s,"ready",true);
       if(size===6) {

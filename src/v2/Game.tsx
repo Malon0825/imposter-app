@@ -1,5 +1,6 @@
 import { TimerRing } from "./TimerRing";
-import { RoundEnd } from "./RoundEnd";
+import { CastLineup } from "../full-cast";
+import { Portrait, RoundEnd } from "./RoundEnd";
 import { StandingTags } from "../cards/Results";
 // The 2.0 game screens on the Table (DEV-PLAN.md M3): lobby, discussion,
 // voting and the verdict. App.tsx still owns the game state and actions and
@@ -71,6 +72,11 @@ export interface V2Ctx {
   editClue: (turn: number) => void;
   /** Host settings for the lobby drawer (existing controls). */
   hostSettings: ReactNode;
+  invite: () => void;
+  recheck: () => void;
+  closeSecret: () => void;
+  paused: boolean;
+  skipRound: () => void;
   /** Disconnected players, as the current screens show them. */
   connection: ReactNode;
   confirmOpenVote: boolean;
@@ -108,6 +114,7 @@ export interface V2Ctx {
 export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const { view } = ctx;
   const [help, setHelp] = useState(false);
+  const [roster, setRoster] = useState(false);
   const [gear, setGear] = useState(false);
   const [standings, setStandings] = useState(view.phase === "rankings");
   const [peek, setPeek] = useState(false);
@@ -139,7 +146,20 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
                   : `${round} · Topic`;
   // The seal holds your role once you have seen it and readied.
   const seal = view.private_role && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
-  const screen = endLabels[view.phase] ? <RoundEnd ctx={ctx}/> :
+  const screen = ctx.paused ? (
+    <Table players={ctx.players.filter(p => p.id !== view.my_id)} dim>
+      <div className="v2-hud v2-hud-body">
+        <Headline sub={view.pause_reason}>A little pause.</Headline>
+        <Actions>
+          {view.is_host ? <>
+            <GameButton disabled={ctx.busy || view.pause_reason?.startsWith("A player left.") || ctx.players.some(p => !p.connected)}
+              onClick={() => ctx.send("resume")}>Resume round</GameButton>
+            <GameButton variant="secondary" onClick={ctx.skipRound}>Skip round</GameButton>
+          </> : <p className="v2-line">Waiting for the host.</p>}
+        </Actions>
+      </div>
+    </Table>
+  ) : endLabels[view.phase] ? <RoundEnd ctx={ctx}/> :
     view.phase === "lobby" ? (
       <Lobby ctx={ctx} />
     ) : drawing && view.cards ? (
@@ -166,10 +186,10 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
       {view.reveal && <TimerRing remaining={view.reveal.remaining_ms} total={view.reveal.total_ms} />}
       <div className="v2-hud v2-hud-top">
         <TopBar
-          label={label}
-          onStandings={view.score_session.started ? () => setStandings(true) : undefined}
-          onHelp={() => setHelp(true)}
-          onGear={view.is_host ? () => setGear(true) : undefined}
+          label={view.is_host ? <button className="v2-roster-button" aria-label="Players" onClick={() => {ctx.closeSecret(); setRoster(true);}}>{label}</button> : label}
+          onStandings={view.score_session.started ? () => {ctx.closeSecret(); setStandings(true);} : undefined}
+          onHelp={() => {ctx.closeSecret(); setHelp(true);}}
+          onGear={view.is_host ? () => {ctx.closeSecret(); setGear(true);} : undefined}
           seal={seal}
         />
         {ctx.connection && <div className="v2-connection">{ctx.connection}</div>}
@@ -182,10 +202,27 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         </div>}>
         <Standings ctx={ctx} />
       </Drawer>
-      <Drawer open={gear} title="Settings" onClose={() => setGear(false)}>
-        <div className="v2-old">{ctx.hostSettings}</div>
+      {view.is_host && <Drawer side="left" title={"Players · " + ctx.players.length + " of 12"} open={roster} onClose={() => setRoster(false)}
+        footer={<GameButton onClick={() => {setRoster(false); ctx.invite();}}>Show invitation</GameButton>}>
+        <ul className="v2-people">
+          {view.players.map(p => <li key={p.id}>
+            <Portrait player={p}/><span>{p.name}<small>{p.left ? "Left" : !p.connected ? "Reconnecting…" : p.id === view.my_id ? "Host" : "Connected"}</small></span>
+            {p.id !== view.my_id && !p.left && ["lobby","rule_reveal","topic_voting","topic_results","topic_chosen","draw"].includes(view.phase) && (
+              <button disabled={ctx.busy} aria-label={"Manage "+p.name} onClick={() => ctx.removePlayer(p)}>Remove</button>
+            )}
+          </li>)}
+        </ul>
+        <p className="v2-line">Players can be removed before roles are dealt.</p>
+      </Drawer>}
+      <Drawer open={gear && view.is_host} title={view.phase === "lobby" ? "Session settings" : "Round settings"} onClose={() => setGear(false)}>
+        <GameButton variant="secondary" onClick={() => {setGear(false);setRoster(true);}}>Players</GameButton>
+        {view.phase === "lobby" && <fieldset className="v2-targets" disabled={ctx.busy || view.score_session.started}>
+          <legend>Points to win</legend>
+          {[10,15,20,25,30].map(n => <button key={n} aria-pressed={n===view.score_session.target} onClick={()=>ctx.send("session_target",n)}>{n}</button>)}
+        </fieldset>}
+        {ctx.hostSettings}
         <div className="v2-drawer-foot">
-          {view.phase === "discussion" && !view.paused && (
+          {["discussion","voting","roles"].includes(view.phase) && !view.paused && (
             <GameButton variant="secondary" onClick={() => { setGear(false); ctx.send("pause"); }}>
               Pause the round
             </GameButton>
@@ -199,9 +236,12 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         <ol className="v2-rules">
           <li>Check your secret role. Most players get the word; the Imposter only gets a hint.</li>
           <li>Give clues and talk it out, without saying the word.</li>
+          <li>Tap Ready to vote when you finish talking. The host opens voting.</li>
           <li>Vote in secret. Back your read with a bet if you like.</li>
         </ol>
+        {ctx.players.length >= 3 && <CastLineup players={ctx.players.length}/>}
         <div className="v2-sheet-actions">
+          {seal && <GameButton variant="secondary" onClick={()=>{setHelp(false);ctx.recheck();}}>Check my card</GameButton>}
           <GameButton variant="secondary" onClick={() => { setHelp(false); ctx.openHelp(); }}>
             Full rules
           </GameButton>

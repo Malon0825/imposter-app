@@ -321,10 +321,26 @@ export function CardsTray({
 function useEscape(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = document.querySelector<HTMLElement>(".v2-overlay");
+    const controls = () => Array.from(dialog?.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),summary,a[href]") ?? []);
+    controls()[0]?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab") return;
+      const list = controls();
+      const first = list[0], last = list[list.length - 1];
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener("keydown", key);
+      previous?.focus();
+    };
+  }, [open]);
 }
 
 function Backdrop({ onClose }: { onClose: () => void }) {
@@ -373,7 +389,7 @@ export function Drawer({
   return (
     <AnimatePresence>
       {open && (
-        <div className="v2-overlay" role="dialog" aria-modal="true">
+        <div className="v2-overlay" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
           <Backdrop onClose={onClose} />
           <motion.aside
             className={`v2-drawer ${side}`}
@@ -411,7 +427,7 @@ export function Sheet({
   return (
     <AnimatePresence>
       {open && (
-        <div className="v2-overlay" role="dialog" aria-modal="true">
+        <div className="v2-overlay" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
           <Backdrop onClose={onClose} />
           <motion.section
             className={`v2-sheet${paper ? " v2-paper" : ""}`}
