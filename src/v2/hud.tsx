@@ -116,10 +116,20 @@ export function RoleSeal({ onPeek, teach = false }: { onPeek: (peeking: boolean)
   const callback = useRef(onPeek);
   callback.current = onPeek;
   const set = (on: boolean) => {
-    if (held.current === on) return;
+    if (held.current === on || (on && document.hidden)) return;
+    if (on) document.documentElement.removeAttribute("data-private-concealed");
     held.current = on;
     callback.current(on);
   };
+  useEffect(() => {
+    const hide = () => set(false);
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
   useEffect(
     () => () => {
       // Unmounting while held (a phase change) hides the role.

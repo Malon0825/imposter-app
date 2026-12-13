@@ -1,0 +1,101 @@
+async function table(page) {
+  const base = new URL(page.url()).origin;
+  const api = async (method, data) => {
+    const r = await page.request.post(base+"/api/"+method,{headers:{"X-Imposter-Dev":"1"},data});
+    const value = await r.json();
+    if (!r.ok()) throw Error(method+" "+value.error);
+    return value;
+  };
+  const path = "output/playwright/v2/";
+  const capture = async name => {
+    await page.waitForTimeout(420);
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("Overflow "+name);
+    await page.screenshot({path:path+name+".png"});
+  };
+  const rate = () => page.evaluate(()=>new Promise(resolve=>{
+    const frames=[];
+    function sample(time) {
+      frames.push(time);
+      if (time-frames[0]<2500) requestAnimationFrame(sample);
+      else resolve(Math.round(10000*(frames.length-1)/(time-frames[0]))/10);
+    }
+    requestAnimationFrame(sample);
+  }));
+  const rates=[];
+  for(const [size,width,escape] of [[6,390,false],[4,360,true],[12,320,false],[3,320,true]]) {
+    const party = await api("create",{player:"Ana",name:"Friday at Rico’s",wifi:"Home Wi-Fi"});
+    const all = [party];
+    const state = s => api("state",{session_id:s.session_id});
+    const act = async (s,kind,value=null) => api("action",{session_id:s.session_id,action:{id:crypto.randomUUID(),kind,value,round_id:(await state(s)).round_id}});
+    const wait = async phase=>{
+      for(let i=0;i<120;i++){
+        const v=await state(party);
+        if(v.phase===phase)return v;
+        await page.waitForTimeout(120);
+      }
+      throw Error("Waiting for "+phase+" got "+(await state(party)).phase);
+    };
+    let beat;
+    try {
+      for(const player of ["Jo","Rico","Mae","Theo","Lin","Kim","Gil","Fran","Ben","Ali","Sam"].slice(0,size-1))
+        all.push(await api("join",{invitation:party.credentials.native_invitation,player}));
+      beat=setInterval(()=>all.slice(1).forEach(s=>state(s).catch(()=>{})),1000);
+      await page.setViewportSize({width,height:width===320?640:800});
+      await page.evaluate(data=>sessionStorage.setItem("imposter.session.v1",JSON.stringify(data)),party);
+      await page.goto(base+"/?ui=v2");
+      await page.locator(".v2-seat-box").first().waitFor();
+      await capture("08-lobby-host-"+size);
+      if(size===6)rates.push(["lobby",await rate()]);
+      if(size>6||size===3)continue;
+      for(const s of all.slice(1))await act(s,"ready",true);
+      await page.getByRole("button",{name:/Start the session/}).click();
+      await wait("topic_voting");
+      await page.getByRole("button",{name:"Food",exact:true}).waitFor();
+      await capture("10-topic-vote");
+      await page.getByRole("button",{name:"Food",exact:true}).click();
+      await page.getByRole("button",{name:"Lock my votes"}).click();
+      for(const s of all.slice(1))await act(s,"topic_vote",["food"]);
+      await wait("topic_chosen");
+      await page.waitForTimeout(700);
+      await capture("11-topic-chosen");
+      await wait("roles");
+      const views=await Promise.all(all.map(state));
+      const ids=views.map(v=>v.my_id);
+      const imp=views.find(v=>v.private_role.imposter).my_id;
+      await page.getByRole("button",{name:"Reveal my role"}).click();
+      await capture("14-role-reveal-"+size);
+      await page.getByRole("button",{name:/^See my/}).click();
+      await page.getByRole("button",{name:"Hide & ready"}).click();
+      for(const s of all.slice(1))await act(s,"role_ready");
+      await wait("discussion");
+      await page.getByText("Who sounds suspicious?").waitFor();
+      await capture("15-discussion-host-"+size);
+      if(size===6)rates.push(["discussion",await rate()]);
+      const open=page.getByRole("button",{name:"Open the vote"});
+      if(await open.isEnabled())throw Error("Opened early");
+      for(const s of all.slice(1))await act(s,"vote_ready",true);
+      await open.click();
+      await wait("voting");
+      await page.locator("button.v2-seat-box").first().waitFor();
+      await capture("18-voting-"+size);
+      for(const [i,s] of all.entries()){
+        const role=views[i].private_role;
+        const other=ids.filter(id=>id!==ids[i]&&id!==role.cleared_id);
+        const innocent=ids.find(id=>id!==imp);
+        const target=escape?(ids[i]===innocent?other.find(id=>id!==imp):innocent):role.imposter?other[0]:imp;
+        const alt=other.find(id=>id!==target);
+        await act(s,"vote",{player_id:target,stake:0,...(role.role==="detective"?{accomplice_id:alt}:role.imposter&&size>=5?{accomplice_id:target,decoy_id:alt}:{})});
+      }
+      await page.locator(".v2-verdict-figure").waitFor();
+      await capture(escape?"21-verdict-escaped":"20-verdict-caught");
+      const result=await wait("results");
+      if(result.result.escaped!==escape)throw Error("Wrong verdict");
+    } finally {
+      clearInterval(beat);
+      await page.evaluate(()=>sessionStorage.clear());
+      for(const s of all.reverse())await api("close",{session_id:s.session_id}).catch(()=>{});
+      await page.reload();
+    }
+  }
+  return rates;
+}

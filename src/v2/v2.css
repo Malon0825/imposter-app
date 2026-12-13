@@ -1192,3 +1192,63 @@ button.v2-seat-box {
   text-align: center;
   font-size: 15px;
 }
+
+.v2-clock {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 57px);
+  right: 12px;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--wall);
+  color: var(--brass-hi);
+  font: 600 18px var(--font-display);
+  pointer-events: none;
+}
+.v2-clock svg { position: absolute; inset: 0; }
+.v2-wait { background: #16231cee; border-radius: 12px; padding: 5px; max-height: 60px; overflow: auto; overflow-wrap: anywhere; }
+.v2-stage { grid-template-columns: minmax(0,1fr); }
+.v2-slips { overflow-y: auto; align-content: flex-start; }
+[data-private-concealed] :is(.v2-word,.v2-role-card,.v2-intel,.v2-peek) { visibility: hidden; }
+
+.v2-role-art { height: auto; max-height: 28dvh; }
+.v2-role { overflow-y: auto; }
+.v2-takeover { overflow-y: auto; justify-content: safe center; }
+.v2-seat-tag .v2-tag {
+  background: linear-gradient(#433020,#211711);
+  border: 1px solid var(--brass-hi);
+  border-radius: 9px;
+  color: var(--cream);
+  padding: 3px 6px;
+  gap: 3px;
+  max-width: min(21vw, 96px);
+}
+.v2-seat-tag small { opacity: 1; color: var(--brass-hi); font-size: 11px; }
+.v2-seat-tag .v2-tag > span { min-width: 0; }
+.v2-seat-tag small { overflow: hidden; text-overflow: ellipsis; }
+.v2-seat.tag-low .v2-seat-tag { bottom: 90%; }
+.v2-table { top: calc(var(--table-line) - 10%); }
+.v2-scene:not(.crowded) .v2-seat { width: calc(min(36%, 17dvh) * var(--scale)); }
+.v2-hud-body .v2-headline { pointer-events: none; }
+.v2-scene .v2-seat-box { padding: 0; min-height: 44px; }
+.v2-actions { pointer-events: none; }
+.v2-actions > * { pointer-events: auto; }
+
+.v2-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.v2-seat-box { clip-path: inset(-48px 24% 0); }
+.v2-seat-box:not(button) { clip-path: none; }
+.v2-scene.crowded .v2-seat.near.v2-seat-box { clip-path: inset(0 21% 0); }
+.v2-scene.crowded .v2-seat.far.v2-seat-box { clip-path: inset(-44px 6% 28%); }
+.v2-scene.crowded .v2-seat-tag .v2-tag { max-width: min(15vw,68px); padding: 3px 5px; }
+.v2-scene.crowded ~ .v2-hud-body .v2-headline h1 { font-size: clamp(20px, 6.4vw, 27px); }
+.v2-scene.crowded ~ .v2-hud-body .v2-headline p { margin-top: 2px; font-size: 13px; }
+.v2-button:disabled { opacity: 1; background: #6b643f; color: #fff7dd; }
+@media (max-height: 670px) {
+  .v2-headline h1 { font-size: 24px; }
+  .v2-actions { gap: 5px; padding-inline: 12px; }
+  .v2-actions .v2-button { min-height: 44px; height: 44px; }
+  .v2-hud-body .v2-headline p { font-size: 13px; }
+}

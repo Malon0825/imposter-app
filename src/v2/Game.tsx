@@ -150,7 +150,9 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
     );
   return (
     <V2Root className="v2-app">
+      {view.phase === "lobby" && <h1 className="v2-sr">{view.name}</h1>}
       {screen}
+      {view.reveal && <TimerRing remaining={view.reveal.remaining_ms} total={view.reveal.total_ms} />}
       <div className="v2-hud v2-hud-top">
         <TopBar
           label={label}
@@ -326,12 +328,23 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
   const latest = (id: string) =>
     (view.clues ?? []).filter((c) => c.player_id === id).sort((a, b) => b.turn - a.turn)[0];
   const performed = (id: string) => (view.performed ?? []).some((c) => c.player_id === id && c.turn === turn);
+  // Speech is face to face. Advance the cue on logged clues or performances,
+  // without imposing a clock or requiring anyone to log a clue.
+  const pending = order.filter(id => !view.vote_ready?.ready_ids.includes(id) &&
+    !(nonverbal ? performed(id) : latest(id)?.turn === turn));
+  const speaker = pending[0];
+  const next = ctx.players.find(p => p.id === pending[1])?.look;
+  useEffect(() => {
+    if (isLook(next)) preloadLooks([next], ["talk"]);
+  }, [next]);
+  const waiting = view.vote_ready?.waiting_ids ?? [];
   const seats = useSeats(ctx, (p) => ({
+    pose: p.id === speaker ? "talk" : "seat",
     tag: (
       <NameTag
         name={p.name}
         order={order.includes(p.id) ? order.indexOf(p.id) + 1 : undefined}
-        ring={!p.connected ? "grey" : order[0] === p.id && turn === 1 ? "lime" : undefined}
+        ring={!p.connected ? "grey" : p.id === speaker || view.vote_ready?.ready_ids.includes(p.id) ? "lime" : undefined}
         sub={!p.connected ? "Reconnecting…" : nonverbal && performed(p.id) ? "Performed" : undefined}
       />
     ),
@@ -350,7 +363,7 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
     : rule !== "classic"
       ? ROUND_RULES[rule].instruction
       : view.is_host
-        ? "Open the vote when you're ready."
+        ? "Open the vote when everyone is ready."
         : `${ctx.name(view.host_id)} opens the vote.`;
   return (
     <Table
@@ -388,6 +401,7 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
             <PlaysStrip view={view} who={ctx.who} />
             <PublicNotes view={view} who={ctx.who} />
           </div>
+          {waiting.length > 0 && <p className="v2-line v2-wait" role="status">Not ready to vote: {waiting.map(ctx.name).join(", ")}</p>}
           {view.is_host ? (
             <>
               {ctx.confirmOpenVote && owed.length > 0 && (
@@ -396,7 +410,7 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
                 </p>
               )}
               <GameButton
-                disabled={ctx.busy || view.paused}
+                disabled={ctx.busy || view.paused || waiting.length > 0}
                 onClick={() => {
                   // Put on the Spot: an owed clue asks the host once.
                   if (owed.length && !ctx.confirmOpenVote) return ctx.setConfirmOpenVote(true);
@@ -409,7 +423,12 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
                 Add a clue turn
               </GameButton>
             </>
-          ) : null}
+          ) : (
+            <GameButton disabled={ctx.busy || view.paused} variant={view.vote_ready?.mine ? "secondary" : "primary"}
+              onClick={() => ctx.send("vote_ready", !view.vote_ready?.mine)}>
+              {view.vote_ready?.mine ? "Ready ✓ · Tap to undo" : "Ready to vote"}
+            </GameButton>
+          )}
         </Actions>
       </div>
       <YourCards ctx={ctx} />
@@ -472,10 +491,6 @@ function Voting({ ctx }: { ctx: V2Ctx }) {
       ),
     };
   });
-  useEffect(() => {
-    // The verdict shows the Imposter caught or cheering: fetch those now.
-    preloadLooks(ctx.players.map((p) => p.look).filter(isLook), ["caught", "cheer"]);
-  }, [ctx.players]);
   const heading = locked ? "Your vote is locked" : crew ? "Find your crew" : role === "accomplice" ? "Who takes the fall?" : "Who's the Imposter?";
   const progress = `${view.vote_count} of ${ctx.players.length} voted`;
   const modes: [PickMode, string][] = crew
@@ -597,6 +612,7 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
   const pose = verdict?.escaped ? "cheer" : "caught";
   const figure = look ? lookArt(look, pose, manifest) ?? lookArt(look, "seat", manifest) : null;
   const seats = useSeats(ctx, () => ({}));
+  const delta = verdict?.my_round_delta ?? verdict?.my_delta;
   const result = mine ? ctx.outcome(mine, verdict?.my_role) : null;
   return (
     <Table players={seats} dim>
@@ -622,10 +638,10 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
             {result && (
               <div className={`v2-result outcome-art ${result.good ? "good" : "bad"}`} aria-live="polite">
                 <b>{result.headline}</b>
-                {verdict.my_delta != null && (
+                {delta != null && (
                   <span>
-                    {verdict.my_delta > 0 ? "+" : verdict.my_delta < 0 ? "−" : ""}
-                    {Math.abs(verdict.my_delta)} {Math.abs(verdict.my_delta) === 1 ? "point" : "points"}
+                    {delta > 0 ? "+" : delta < 0 ? "−" : ""}
+                    {Math.abs(delta)} {Math.abs(delta) === 1 ? "point" : "points"}
                   </span>
                 )}
               </div>
@@ -634,5 +650,19 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
         )}
       </Takeover>
     </Table>
+  );
+}
+
+
+export function TimerRing({ remaining, total }: { remaining: number; total: number }) {
+  const fraction = Math.max(0, Math.min(1, remaining / Math.max(1, total)));
+  return (
+    <span className="v2-clock" role="timer" aria-label={Math.ceil(remaining / 1000) + " seconds left"}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" strokeWidth="3"
+          pathLength="1" strokeDasharray={fraction + " 1"} transform="rotate(-90 20 20)" />
+      </svg>
+      {Math.ceil(remaining / 1000)}
+    </span>
   );
 }

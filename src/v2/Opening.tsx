@@ -9,7 +9,7 @@ import { CAST, RoleIntel, baitDecoy, castCopy } from "../full-cast";
 import { ROUND_RULES, RuleIndicator, RuleReveal } from "../round-rules";
 import { RoleMeaning } from "../role-meaning";
 import { DrawScreen } from "../cards/Draw";
-import { TopicEmblem } from "../theme";
+
 import { preferences } from "../storage";
 import { MOTION } from "../motion";
 import { Actions, Art, GameButton, Headline, KraftSlip, NameTag, Stamp, Takeover } from "./hud";
@@ -23,9 +23,13 @@ function seatsFor(ctx: V2Ctx, tag: (p: Player) => Partial<TablePlayer>): TablePl
     .map((p) => ({ id: p.id, name: p.name, look: p.look, ...tag(p) }));
 }
 
-/** A topic picture: 2.0 art when it ships (topic-<id>), else the current one. */
+const topicFiles: Record<string, string> = {
+  chaos: "everyday-chaos", space: "space-science", memory: "psychology",
+  social: "social-behavior", dating: "relationships", puberty: "body-puberty", health: "sex-education",
+};
+
 function TopicArt({ id }: { id: string }) {
-  return <Art name={`topic-${id}`} className="v2-topic-art" fallback={<TopicEmblem id={id} className="v2-topic-art" />} />;
+  return <Art name={`topic-${topicFiles[id] ?? id}-sm`} className="v2-topic-art" />;
 }
 
 /* ---------- Topic vote ---------- */

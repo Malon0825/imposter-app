@@ -121,6 +121,9 @@ def v2_jobs() -> list[tuple[Path, Path, int]]:
         if width is None:
             sys.exit(f"No target size for {src.name}: name it as in design/v2-3d-v1/ASSET-PROMPTS.md.")
         jobs.append((src, V2_OUT / f"{name}.webp", width))
+        # The ballot can show 23 topics. Send thumbnails, even on a cold cache.
+        if name.startswith("topic-"):
+            jobs.append((src, V2_OUT / f"{name}-sm.webp", 160))
         # Card pictures and the back also show small in Your cards.
         if name.startswith("card-") and not name.startswith("card-frame-"):
             jobs.append((src, V2_OUT / f"{name}-sm.webp", CARD_SIZES["-sm"]))

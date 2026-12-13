@@ -103,9 +103,9 @@ export function Table({
   // Two rows: near tags move down onto the chest, far tags stay above heads.
   const crowded = seats.some((s) => s.row === "far");
   useEffect(() => {
-    // Listening and turn poses for everyone seated; verdict poses load later.
+    // Only the active speaker needs a talking pose.
     const looks = players.map((p) => p.look).filter(isLook);
-    preloadLooks(looks, ["seat", "talk"]);
+    preloadLooks(looks, ["seat"]);
   }, [players]);
   return (
     <>
