@@ -1252,3 +1252,31 @@ button.v2-seat-box {
   .v2-actions .v2-button { min-height: 44px; height: 44px; }
   .v2-hud-body .v2-headline p { font-size: 13px; }
 }
+
+.v2-offer { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px 16px; }
+.v2-offer > * { flex-shrink: 0; }
+.v2-offer .v2-button { width: 100%; }
+.v2-deck, .v2-shuffle img, .v2-sealed img { height: min(23dvh,175px); width: auto; transform: rotate(-5deg); }
+.v2-sealed, .v2-deal { background: transparent; border: none; color: var(--brass-hi); min-height: 44px; font-weight: 700; }
+.v2-sealed img { height: min(34dvh,265px); }
+.v2-rule-face { width: min(75vw, 300px); border: 5px double var(--brass); border-radius: 20px; padding: 20px; color: var(--ink); background: linear-gradient(#fff5da, var(--kraft)); text-align: center; }
+.v2-rule-face img { height: min(25dvh,195px); width: 100%; object-fit: contain; }
+.v2-rule-face h1 { font: 700 32px/1.1 var(--font-display); }
+.v2-rule-face p { margin: 12px 0; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .v2-shuffle { animation: v2-deal .25s ease-in-out infinite alternate; }
+  .v2-rule-face, .v2-offer .pc-card { animation: v2-deal .32s ease-out; }
+}
+@keyframes v2-deal { from { transform: translateY(20px) rotate(7deg) scale(.87); opacity: .6; } }
+
+.v2-role-card { position: relative; margin-block: auto; }
+.v2-role-card::after {
+  content: ""; position: absolute; inset: -3%;
+  border: 17px solid transparent; pointer-events: none;
+  border-image: url(/art/v2/frame-civilian.webp) 56 stretch;
+}
+.v2-role-card.imposter::after { border-image-source: url(/art/v2/frame-imposter.webp); }
+.v2-role-card + .v2-actions { margin-top: 0; }
+.v2-takeover { background: linear-gradient(#0e1712c9,#09120ad9); }
+.v2-takeover:has(.v2-verdict) { background: linear-gradient(#0e171244,#09120abf); }
+.v2-tray-static { background: #3b2418 url(/art/v2/kit-leather.webp) center/cover; }

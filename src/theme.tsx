@@ -1,3 +1,4 @@
+import { v2Enabled } from "./v2/flag";
 // The noir case-file theme (design/app-revamp-v1): small pieces layered on the
 // approved system. Typewriter labels, rubber stamps, kraft paper, mugshots and
 // engraved art appear only where they carry meaning; buttons and body text
@@ -10,7 +11,9 @@ import { motion, useReducedMotion } from "motion/react";
 export const appArt = (name: string) => `/art/app/${name}.webp`;
 /** Card art by id (and the shared back), at full or hand size. */
 export const cardArt = (id: string, small = false) =>
-  `/art/cards/${id}${small ? "-sm" : ""}.webp`;
+  v2Enabled()
+    ? `/art/v2/${id === "card-back" ? id : "card-" + id}${small ? "-sm" : ""}.webp`
+    : `/art/cards/${id}${small ? "-sm" : ""}.webp`;
 
 /** Typewriter label: case numbers, field names, side notes. Never body copy. */
 export function Type({

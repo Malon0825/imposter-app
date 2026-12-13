@@ -1,14 +1,13 @@
 // The round's opening on the 2.0 Table (DEV-PLAN.md M4): topic vote, topic
-// chosen, round rule, power-card draw and the role reveal. Topic, rule and
-// role pictures use the current art until art batches A4–A6 ship 2.0 art
-// under the same ids (Art falls back to the current picture).
+// chosen, round rule, power-card draw and role reveal.
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import type { Player } from "../types";
 import { CAST, RoleIntel, baitDecoy, castCopy } from "../full-cast";
-import { ROUND_RULES, RuleIndicator, RuleReveal } from "../round-rules";
+import { ROUND_RULES, RuleIndicator } from "../round-rules";
 import { RoleMeaning } from "../role-meaning";
-import { DrawScreen } from "../cards/Draw";
+import { CardFace } from "../cards/Card";
+import { play } from "../sound";
 
 import { preferences } from "../storage";
 import { MOTION } from "../motion";
@@ -236,8 +235,20 @@ export function RuleTakeover({ ctx }: { ctx: V2Ctx }) {
   return (
     <Table players={seats} dim>
       <Takeover show label="Round rule">
-        <div className="v2-old v2-rule">
-          {view.round_rule && <RuleReveal rule={view.round_rule} reveal={view.reveal} />}
+        <div className="v2-stack">
+          <p className="v2-plaque">Round {view.round_id} · Round rule</p>
+          {view.reveal?.stage === "shuffle" || !view.round_rule ? (
+            <div className="v2-shuffle" aria-label="Drawing a round rule">
+              <Art name="card-back-sm" />
+            </div>
+          ) : (
+            <article className="v2-rule-face">
+              <Art name={"rule-" + view.round_rule.replace(/_/g, "-")} />
+              <h1>{ROUND_RULES[view.round_rule].name}</h1>
+              <p>{ROUND_RULES[view.round_rule].short}</p>
+              <small>{ROUND_RULES[view.round_rule].detail}</small>
+            </article>
+          )}
         </div>
       </Takeover>
     </Table>
@@ -249,6 +260,12 @@ export function RuleTakeover({ ctx }: { ctx: V2Ctx }) {
 export function Draw({ ctx }: { ctx: V2Ctx }) {
   const { view } = ctx;
   const draw = view.cards?.draw;
+  const mine = view.cards!.mine;
+  const drawn = draw?.decided.includes(view.my_id) && !draw.ready.includes(view.my_id)
+    ? mine.hand.find(h => h.new)?.id : null;
+  const [shown, setShown] = useState(false);
+  const ready = draw?.decided.length ?? 0;
+  const pending = ctx.players.length - ready;
   const seats = seatsFor(ctx, (p) => {
     const drew = view.cards?.drew.includes(p.id);
     const ready = draw?.ready.includes(p.id);
@@ -272,8 +289,43 @@ export function Draw({ ctx }: { ctx: V2Ctx }) {
         <span className="v2-tray-tab" aria-hidden="true">
           Your cards
         </span>
-        <div className="v2-old v2-tray-body v2-draw">
-          <DrawScreen view={view} send={ctx.send} busy={ctx.busy} who={ctx.who} />
+        <div className="v2-tray-body v2-offer">
+          {drawn ? (
+            <>
+              {shown ? (
+                <CardFace id={drawn} width={210} />
+              ) : (
+                <button className="v2-sealed" aria-label="Tap the card to reveal it"
+                  onClick={() => { play("seal"); setShown(true); }}>
+                  <Art name="card-back" />
+                </button>
+              )}
+              <p className="v2-line">{shown ? "Only you can see this card." : "Tap to reveal your card."}</p>
+              <GameButton disabled={ctx.busy} onClick={() => ctx.send("draw_ready")}>
+                {shown ? "Continue" : "Keep it sealed"}
+              </GameButton>
+            </>
+          ) : mine.decided || draw?.ready.includes(view.my_id) ? (
+            <>
+              <Art name="card-back-sm" className="v2-deck" />
+              <h2>{ready} of {ctx.players.length} ready</h2>
+              <p className="v2-line">{pending ? "Waiting for everyone to draw or skip." : "Dealing roles…"}</p>
+            </>
+          ) : (
+            <>
+              <Art name="card-back-sm" className="v2-deck" />
+              <p className="v2-line">{mine.price === 0 ? "Underdog · Free draw" : mine.price == null ? "You need 2 points to draw." : "You have " + ctx.me?.points + " points."} · {mine.golden_chance}% Golden</p>
+              <GameButton disabled={ctx.busy || mine.price == null} onClick={() => { play("draw"); ctx.send("draw"); }}>
+                {mine.price === 0 ? "Draw · Free" : mine.price ? "Draw · " + mine.price + " points" : "Draw"}
+              </GameButton>
+              <GameButton variant="secondary" disabled={ctx.busy} onClick={() => ctx.send("skip_draw")}>Skip</GameButton>
+            </>
+          )}
+          {view.is_host && pending > 0 && view.phase === "draw" && (
+            <button className="v2-deal" disabled={ctx.busy} onClick={() => ctx.send("deal_now")}>
+              Deal now · Skip {pending} still deciding
+            </button>
+          )}
         </div>
       </section>
     </Table>
@@ -315,7 +367,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
             <>
               <h1 className="v2-role-title">For your eyes only</h1>
               <div className="v2-card-back">
-                <Art name="card-back" fallback={<img src="/art/cards/card-back.webp" alt="" />} />
+                <Art name="card-back" />
               </div>
               <p className="v2-line">Keep your screen private.</p>
               <Actions>
@@ -332,7 +384,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 animate={{ rotateY: 0, opacity: 1 }}
                 transition={{ duration: reduced ? 0 : MOTION.roleReveal, ease: MOTION.easeOut }}
               >
-                <Art name={`role-${role}`} className="v2-role-art" fallback={<img className="v2-role-art" src={`/art/full-cast/${role}.webp`} alt="" />} />
+                <Art name={`role-${role}`} className="v2-role-art" />
                 <h1>{cast!.name}</h1>
                 <span className={`v2-ribbon ${side}`}>{side === "imposter" ? "Imposter side" : "Civilian side"}</span>
                 <p>{cast!.power}</p>

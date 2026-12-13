@@ -48,16 +48,35 @@ async function table(page) {
       if(size===6)rates.push(["lobby",await rate()]);
       if(size>6||size===3)continue;
       for(const s of all.slice(1))await act(s,"ready",true);
+      if(size===6) {
+        await act(party,"power_cards",true);
+        await act(party,"dev_cards",{points:5});
+        await act(party,"random_rules",true);
+      }
       await page.getByRole("button",{name:/Start the session/}).click();
-      await wait("topic_voting");
-      await page.getByRole("button",{name:"Food",exact:true}).waitFor();
+      if(size===6){
+        await page.locator(".v2-rule-face").waitFor();
+        await capture("12-rule-reveal");
+      }
+      const ballot=await wait("topic_voting");
+      const choice=ballot.topic_vote.available_topics[0];
+      const topic=(await api("catalog",{})).find(t=>t.id===choice).name;
+      await page.getByRole("button",{name:topic,exact:true}).waitFor();
       await capture("10-topic-vote");
-      await page.getByRole("button",{name:"Food",exact:true}).click();
+      await page.getByRole("button",{name:topic,exact:true}).click();
       await page.getByRole("button",{name:"Lock my votes"}).click();
-      for(const s of all.slice(1))await act(s,"topic_vote",["food"]);
+      for(const s of all.slice(1))await act(s,"topic_vote",[choice]);
       await wait("topic_chosen");
       await page.waitForTimeout(700);
       await capture("11-topic-chosen");
+      if(size===6){
+        await wait("draw");
+        await page.getByRole("button",{name:"Draw · 2 points"}).click();
+        await page.getByRole("button",{name:"Tap the card to reveal it"}).click();
+        await capture("13-draw-host");
+        await page.getByRole("button",{name:"Continue",exact:true}).click();
+        for(const s of all.slice(1))await act(s,"skip_draw");
+      }
       await wait("roles");
       const views=await Promise.all(all.map(state));
       const ids=views.map(v=>v.my_id);
