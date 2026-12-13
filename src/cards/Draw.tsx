@@ -34,7 +34,6 @@ function DrawOffer({ view, send, busy, who }: { view: View; send: Send; busy: bo
   const underdog = c.underdogs.includes(view.my_id);
   const deck = useRef<HTMLDivElement>(null);
   const roster = view.topic_vote?.player_ids ?? view.players.filter((p) => !p.left).map((p) => p.id);
-  const points = view.players.find((p) => p.id === view.my_id)?.points ?? 0;
   return (
     <div className="pc-draw">
       <div className="pc-draw-head">
@@ -57,17 +56,13 @@ function DrawOffer({ view, send, busy, who }: { view: View; send: Send; busy: bo
             ) : mine.price ? (
               `${mine.price} points`
             ) : (
-              <span className="muted">{underdog ? "—" : points < 3 ? "Needs 3 points" : "No draws left"}</span>
+              <span className="muted">{underdog ? "—" : "Needs 2 points"}</span>
             )}
           </dd>
         </div>
         <div>
           <dt>Golden chance</dt>
           <dd><span className="pc-pill gold">{mine.golden_chance}%</span></dd>
-        </div>
-        <div>
-          <dt>Paid draws left</dt>
-          <dd>{mine.paid_draws_left} of 4</dd>
         </div>
       </dl>
       <TableStrip view={view} roster={roster} who={who} />
@@ -108,6 +103,7 @@ function TableStrip({ view, roster, who }: { view: View; roster: string[]; who: 
           return (
             <li key={id} className={ready ? "ready" : ""}>
               {who.avatar(id)}
+              <b className="pc-table-name">{who.name(id)}</b>
               <span>{drew ? (ready ? "Drew ✓" : "Looking…") : decided ? "Skipped" : "Deciding…"}</span>
               {drew && <CardBack size="chip" />}
             </li>

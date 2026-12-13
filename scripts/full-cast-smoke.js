@@ -77,6 +77,7 @@ async function fullCastSmoke(hostPage) {
       const want = [...lineup[size], ...Array(size - lineup[size].length).fill("Gambler")];
       assert(dealt === want.sort().join(), `Dealt at ${size}: ${roles}`);
 
+      for (const page of pages.slice(1)) await button(page, "Ready to vote").click();
       await button(hostTab, "Open voting").click();
       for (const [index, page] of pages.entries()) {
         const role = roles[index];

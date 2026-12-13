@@ -95,6 +95,7 @@ async function revampCapture(hostPage) {
     await capture(hostTab, "27-round-settings");
     await hostTab.keyboard.press("Escape");
     await hostTab.getByRole("button", { name: "Close" }).click().catch(() => {});
+    for (const p of pages.slice(1)) await button(p, "Ready to vote").click();
     await button(hostTab, "Open voting").click();
 
     for (const [index, page] of pages.entries()) {

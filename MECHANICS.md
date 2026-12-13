@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-11-26, branch `v2` (looks added).
+Last checked against the code: 2026-12-13, version 1.3.4 plus looks on v2.
 
 ## Words players see
 
@@ -16,7 +16,7 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 | Session | Game, match | Play from 0 points to the target. Two fixed names use "night" on purpose: the end screen **Story of the night** and its headline **… TAKES THE NIGHT**. "Game night" in marketing copy is fine. |
 | Standings | Rankings, leaderboard | The scores screen |
 | Your cards | Hand, case file, evidence | The power cards you hold |
-| Draw / paid draw | Buy, pull | Taking a power card; "paid draws left" for the 4-per-session limit |
+| Draw / paid draw | Buy, pull | Taking a power card |
 | Common / Rare / Golden, tier | Gold, rarity | Card tiers |
 | Drink or Dare | Drink/Dare, punishment, penalty | What losers choose after a round |
 | Bet | Stake, wager | Points a player backs their vote with |
@@ -27,8 +27,9 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 
 - **3–12 players.** Starting needs at least 3; a 13th can't join (`game.rs` `join`). Names are 1–28 characters.
 - **The host's phone owns the game.** State lives in host memory; guests poll. Ending the host process ends the party.
-- **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, look, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
+- **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, look, Ready to vote, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
 - **Looks:** each player plays as one of 12 looks (`LOOKS`, `game.rs`), and no two players in a party share one. Joining (and creating the party) gives you a random free look. In the lobby you can switch to any free look (`look` action). A player who leaves frees theirs. Looks don't change roles, votes or points.
+- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests on 1.3.4 or later can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
 - **Session target:** 10, 15, 20, 25 or 30 points, set in the lobby. It locks when the first round starts.
 - **Ending a session:** after a round is scored, if anyone reached the target, the highest score wins. Ties share the win, unless Cardboard Crown breaks them (§8). The phase goes to `session_complete`.
 - **New session:** resets points, pending reports and the card session (hands, Golden odds, deck). It keeps players, settings and role history.
@@ -44,11 +45,11 @@ Phases, in order. "Auto" means the host loop moves on by itself; "host" means th
 4. **`topic_chosen`.** The chosen topic stays on screen for 3.5 s (`TOPIC_HOLD`, `topic_held`), then the host loop begins the round on its own (`begin_round`, from `network.rs`). If the deal fails, the host gets Retry deal.
 5. **`draw`** (power cards only, §6). No timer. The deal happens as soon as everyone has drawn or skipped: the host loop sends `deal_drawn` (`power.rs` `deal_drawn`), which goes through the same saved path as `begin_round`, so the word is written to the word deck. A failed deal returns to the topic with Retry deal. A player still reading their card taps Continue later, and the table doesn't wait for them. Host Deal now skips anyone undecided.
 6. **`roles`.** The deal (`deal`): word, cast, speaking order. Each player acknowledges; when all have, auto.
-7. **`discussion`.** Clues are given face to face. The optional clue board allows one clue of up to 60 characters per player per clue turn. The host can add clue turns. Host taps Open vote.
+7. **`discussion`.** Clues are given face to face. The optional clue board allows one clue of up to 60 characters per player per clue turn. The host can add clue turns. Every player taps **Ready to vote** (`vote_ready`, and can take it back). Host taps Open vote, which is refused until every connected player in the round except the host is ready (`vote_waiting`); the waiting players are named on every phone. A disconnect already pauses the round.
 8. **`voting`.** Secret ballots (§4). When the last ballot locks, the round resolves (`resolve`).
 9. **`last_word`** (only if a caught Imposter holds Last Word, §8). It lasts 20 s; running out counts as wrong.
 10. **`result_reveal`.** Auto: a 1 s beat, then 2 s of personal result.
-11. **`results`.** Players can lock reports (§5). Host taps Continue (`punish`).
+11. **`results`.** After the personal result, **See the room** opens everyone's outcome, round gain or loss and new Standings total. The personal reveal and Results both count any paid draw in the round gain or loss. Tap a player to inspect the host's settled score sources, including paid draws, role awards, bets, scoring cards, Bounty and report deductions. The breakdown doesn't show private ballot targets, unplayed cards or who filed a report. Host taps Continue (`punish`).
 12. **`punishment`** (if anyone lost). Then **`rankings`**, or **`session_complete`** if the target was reached. Host taps Next round.
 
 Other host controls:
@@ -157,8 +158,8 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - Below 6 players nothing draws, plays or fires, and hands are kept.
 
 **Drawing:**
-- A draw costs 3 points, and Underdogs draw free.
-- 4 paid draws per player per session; free draws don't count.
+- A draw costs 2 points (`cards::PRICE`), and Underdogs draw free.
+- No limit on draws per session.
 - One draw or skip per round.
 - The draw window opens only if someone can draw (so round 1, with everyone on 0, skips it).
 
@@ -184,7 +185,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 **Who can't play what** (`cards::cant_play` and `playable`; the hand shows "Can't play as …"):
 - A role listed in the card's `cant_play` (§8)
 - the leader, for Crown Heist and Robin Hood
-- no bet, for Double or Nothing
+- no bet, for Double Down
 - the last voter, for Cold Feet
 
 **Announcements:**
@@ -214,7 +215,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - **Underdogs** (from the session's 3rd scored round): at least ⌈target ÷ 3⌉ behind the top score at the start of the round, so 15→5, 20→7, 25→9, 30→10.
   - They draw free, may bet 3 whatever their points, and a winning bet pays +1.
   - Losing a bet bigger than your points sends you to Drink or Dare.
-- **Rising Bounty:** if any leader lost the round, every Underdog gets the Bounty. It starts at +1, grows +1 for each round the same leaders survive (cap +3), and resets to +1 after it pays or when the lead changes.
+- **Rising Bounty:** if any leader lost the round, everyone who isn't a leader and didn't lose gets the Bounty (a Golden Pardon counts as not losing). Underdogs who lost don't. It starts at +1, grows +1 for each round the same leaders survive (cap +3), and resets to +1 after it pays or when the lead changes.
 
 ## 8. Every card, as coded
 
@@ -241,7 +242,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 | Borrowed Hint | R · discussion | Private: the Imposter's hint | Imposter |
 | Heavy Vote | R · ballot | Your weight +1 (a Judge counts 3) | Imposter |
 | Decoy Contract | R · discussion | You are accused: +3 (survives a void) | Imposter |
-| Double or Nothing | R · ballot | Your bet's result ×2. Needs a bet. | — |
+| Double Down | R · ballot | A winning bet ×2 (the Underdog +1 comes after); a lost bet costs the usual. Needs a bet. | — |
 | Last Word | R · passive | Caught Imposter who played no active card: pick the real word from 3 (real, Decoy word, one more from the hint group) within 20 s. Right: the Imposter, the Accomplice and a Turncoat score as if escaped. | — |
 | Jackpot | R · passive | You didn't lose this round: +4 | — |
 | Sealed Alibi | R · discussion, prediction | Secret prediction of the accused (yourself allowed). Right and your side won: +3. | — |
@@ -253,12 +254,12 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 | X-Ray | G · discussion, player | Private: their dealt role (pierces Lawyer Up) | — |
 | Golden Ballot | G · ballot | Your weight = 4 in total (a Judge too); can't be vetoed | **Imposter** |
 | Crown Heist | G · discussion | You didn't lose: raised to the top starting score | Leader |
-| Midas Touch | G · ballot | Positive role and bet points ×3; losses unchanged | — |
-| Golden Pardon | G · discussion | If you lost: not lost (no Drink or Dare) and +5 | — |
-| Turncoat | G · discussion | You join the Imposter's side: escape +4, plus the bet rides on the escape. Caught: lost, and the bet costs. Reads still show your dealt role. | Imposter, Accomplice |
+| Midas Touch | G · ballot | Positive role and bet points ×3; a lost bet costs 0 | — |
+| Golden Pardon | G · discussion | A lost bet costs 0. If you lost: not lost (no Drink or Dare) and +5 | — |
+| Turncoat | G · discussion | You join the Imposter's side: escape +4, plus the bet rides on the escape. If the Imposter stays caught, your dealt role and bet score as usual. Reads still show your dealt role. | Imposter, Accomplice |
 | Spotlight | G · discussion, player | Everyone sees their side | — |
 | Shadow | G · discussion, player | You also get their final total, if positive | — |
-| Robin Hood | G · discussion | Each leader −5 (floor 0). Each Underdog +2, or you +5 if there are none. | Leader |
+| Robin Hood | G · discussion | Each leader loses a third of their starting points (rounded down); you get all of it. | Leader |
 
 ## 9. Rules and words
 

@@ -25,6 +25,9 @@ RATING = {"Best": "best", "Fine": "fine", "Worst": "worst", "Can't": "cant"}
 
 
 def card_id(name: str) -> str:
+    # Keep the original catalog and artwork key when the card's title changes.
+    if name == "Double Down":
+        return "double-or-nothing"
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 

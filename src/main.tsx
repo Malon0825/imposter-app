@@ -8,6 +8,10 @@ import { MotionConfig } from "motion/react";
 import "./style.css";
 import "./motion.css";
 import { setSound } from "./sound";
+import { native, webGuest } from "./api";
+import { startDiagnostics } from "./diagnostics";
+
+startDiagnostics(native ? "installed" : webGuest ? "browser" : "preview");
 // Dev only (playtest.html): the table turns sound on for the phone you play
 // as and off for the rest, so shared sounds never play seven times.
 if (import.meta.env.DEV)

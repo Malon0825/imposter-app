@@ -266,6 +266,7 @@ async function checkPrivateCardRecall(page) {
     await page
       .getByRole("heading", { name: "Who sounds suspicious?", exact: true })
       .waitFor();
+    for (const pl of players.slice(1)) await pl.page.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act("open_vote");
     // Everyone votes a neighbour, a three-way tie among the counted ballots.
     // The Judge would break it toward the imposter, so run the ring the other

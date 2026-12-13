@@ -219,6 +219,8 @@ async function roundRulesSmoke(page) {
     await button(page, "Done").click();
     stage = "complete the suspicion vote";
     await button(page, "Another clue turn").click();
+    for (const session of native) await act(session, round, "vote_ready", true);
+    await button(guest, "Ready to vote").click();
     await button(page, "Open voting").click();
     const votingView = await snapshot(host);
     const guestId = votingView.players.find((p) => p.name === "Mia").id;

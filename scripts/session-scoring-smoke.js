@@ -152,6 +152,8 @@ async function sessionScoringSmoke(page) {
     await guest
       .getByRole("button", { name: "Hide & ready", exact: true })
       .click();
+    for (const s of natives) if (s !== host) await act(s, "vote_ready", true);
+    await guest.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
     await waitPhase(guest, "voting");
     const gv = await guestState();

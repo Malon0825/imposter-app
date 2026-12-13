@@ -11,6 +11,8 @@ try {
     $env:WRY_ANDROID_PACKAGE = 'com.imposter.party'
     $env:TAURI_ANDROID_PACKAGE_UNESCAPED = 'com.imposter.party'
     $env:WRY_ANDROID_LIBRARY = 'imposter_app_lib'
+    $env:WRY_ANDROID_KOTLIN_FILES_OUT_DIR = Join-Path $env:TAURI_ANDROID_PROJECT_PATH 'app\src\main\java\com\imposter\party\generated'
+    New-Item -ItemType Directory -Path $env:WRY_ANDROID_KOTLIN_FILES_OUT_DIR -Force | Out-Null
     $env:VITE_IMPOSTER_ANDROID_PACKAGE = if ($Preview) { 'com.imposter.party.preview' } else { 'com.imposter.party' }
     npm.cmd run build
     if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }

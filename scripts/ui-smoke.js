@@ -242,6 +242,7 @@ async function smokeGame(page) {
   const imp = await readRoles(1);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "output/playwright/discussion.png" });
+  for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
   await page.getByRole("button", { name: "Open voting", exact: true }).click();
   const wrong = (imp + 1) % 4,
     correct = (imp + 2) % 4,
@@ -274,8 +275,9 @@ async function smokeGame(page) {
     await seeTheRoom(pages[i]);
     const id = settled.players.find((pl) => pl.name === names[i]).id;
     const delta = settled.result.outcomes.find((o) => o.player_id === id).delta;
-    const text = (await pages[i].locator(".outcome-row.is-me .outcome-delta").innerText()).trim();
-    if (text !== (delta > 0 ? `+${delta}` : `${delta}`))
+    const text = (await pages[i].locator(".round-score-person.is-me .round-score-delta > span:last-child").innerText()).trim();
+    const expected = delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "0";
+    if (text !== expected)
       throw Error(`Wrong points for ${names[i]} (${roles[i]}): ${text}, host says ${delta}`);
   }
   await finishPunishment(true);
@@ -286,6 +288,7 @@ async function smokeGame(page) {
   await page.screenshot({ path: "output/playwright/rankings.png" });
   await page.getByRole("button", { name: "Next round", exact: true }).click();
   const imp2 = await readRoles(2);
+  for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
   await page.getByRole("button", { name: "Open voting", exact: true }).click();
   // Three counted ballots on three different suspects is the 1-1-1 tie: the
   // imposter's ballot is discarded, nobody is accused, and the imposter escapes.
@@ -304,12 +307,19 @@ async function smokeGame(page) {
     await p.getByRole("button", { name: "Confirm vote", exact: true }).click();
   }
   // The deduction lands on the reported player's own result, before the room.
-  await page.getByText("Reports · Round 1", { exact: true }).waitFor({ timeout: 15000 });
+  const deduction = (p) => p.locator(".personal-result .score-breakdown").getByText(/^Report deduction/);
+  await deduction(page).waitFor({ timeout: 15000 });
+  const reportResult = await hostState();
+  const reported = reportResult.result.outcomes.find((row) => row.player_id === reportResult.my_id).score_recap;
+  const reportLine = reported.lines.find((line) => line.kind === "report");
+  if (reportResult.result.report_round !== 1 || reportLine?.points !== -reportResult.result.report_penalty ||
+      reported.before + reported.lines.reduce((total, line) => total + line.points, 0) !== reported.after)
+    throw Error("The round-one report did not reconcile to the second round’s Standings total");
   await page.screenshot({ path: "output/playwright/report-deduction.png" });
   for (let i = 1; i < 4; i++) {
     await pages[i].bringToFront();
-    await pages[i].locator(".personal-stage, .personal-result, .everyone-results").first().waitFor({ timeout: 15000 });
-    if (await pages[i].getByText("Reports · Round 1", { exact: true }).count())
+    await pages[i].locator(".personal-result, .everyone-results").first().waitFor({ timeout: 15000 });
+    if (await deduction(pages[i]).count())
       throw Error("A player below the report majority received a deduction");
   }
   for (const p of pages) await seeTheRoom(p);

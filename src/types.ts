@@ -11,6 +11,19 @@ export interface Player {
   report_penalty: number;
   report_round: number | null;
 }
+export interface ScoreRecap {
+  before: number;
+  after: number;
+  lines: ScoreRecapLine[];
+}
+
+export interface ScoreRecapLine {
+  kind: "pick" | "wrong-pick" | "side-pick" | "role" | "bet" | "draw" | "bounty" | "card" | "report" | "adjustment";
+  label: string;
+  points: number;
+  card?: string;
+  from?: string;
+}
 export interface Topic {
   id: string;
   name: string;
@@ -51,6 +64,8 @@ export interface RoundVerdict {
   /** The viewer's own result; everyone else's opens with the recap. */
   my_outcome?: RoundOutcome | null;
   my_delta?: number | null;
+  /** Change since the start of the round, including any paid draw. */
+  my_round_delta?: number | null;
   my_role?: CastRole | null;
 }
 
@@ -120,7 +135,6 @@ export interface CardsView {
   mine: {
     hand: { id: string; playable: boolean; reason: string | null; new: boolean }[];
     golden_chance: number;
-    paid_draws_left: number;
     price: number | null;
     decided: boolean;
     played: { seq: number; card: string; cancelled: boolean; verdict: CardVerdict | null; read: unknown } | null;
@@ -146,6 +160,7 @@ export interface View {
     reason: "incompatible" | "played" | "recent" | "hints" | null;
   } | null;
   reconnect_requests?: { id: string; name: string; code: string }[];
+  host_invitation?: string;
   id: string;
   name: string;
   wifi: string;
@@ -197,10 +212,16 @@ export interface View {
   } | null;
   role_ready: boolean;
   ready_count: number;
+  /** Role reveal: who has checked their role. */
+  role_ready_ids?: string[];
+  /** Discussion: Ready to vote. The host opens voting once nobody is waiting. */
+  vote_ready?: { mine: boolean; ready_ids: string[]; waiting_ids: string[] } | null;
   starting_id: string | null;
   /** Discussion only: this round's speaking order, first speaker first. */
   speaking_order?: string[] | null;
   vote_count: number;
+  /** Who has voted (never for whom). */
+  voted_ids?: string[];
   my_vote: string | null;
   candidates: string[];
   result: {
@@ -244,6 +265,8 @@ export interface View {
       player_id: string;
       outcome: RoundOutcome | null;
       delta: number | null;
+      /** Public settlement lines, available once the results are revealed. */
+      score_recap?: ScoreRecap | null;
     }[];
   } | null;
   reporting: {
