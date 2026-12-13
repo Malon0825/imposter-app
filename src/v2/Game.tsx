@@ -1,3 +1,6 @@
+import { TimerRing } from "./TimerRing";
+import { RoundEnd } from "./RoundEnd";
+import { StandingTags } from "../cards/Results";
 // The 2.0 game screens on the Table (DEV-PLAN.md M3): lobby, discussion,
 // voting and the verdict. App.tsx still owns the game state and actions and
 // hands them over in a V2Ctx; pieces with card or clue logic (the clue board,
@@ -12,6 +15,7 @@ import { PlayableNudge } from "../cards/Hand";
 import { card } from "../cards/catalog";
 import {
   Actions,
+  Art,
   BetChips,
   CardsTray,
   Clipping,
@@ -44,6 +48,7 @@ export const V2_PHASES = new Set([
   "roles",
   "discussion",
   "voting",
+  "last_word", "results", "rankings", "punishment",
   "result_reveal",
 ]);
 
@@ -56,6 +61,9 @@ export interface V2Ctx {
   send: (kind: string, value?: unknown) => void;
   name: (id: string | null | undefined) => string;
   who: Who;
+  roomSeen: boolean;
+  seeRoom: () => void;
+  report: () => void;
   /** Existing screens and sheets, opened from the 2.0 HUD. */
   openHelp: () => void;
   askLeave: () => void;
@@ -101,7 +109,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const { view } = ctx;
   const [help, setHelp] = useState(false);
   const [gear, setGear] = useState(false);
-  const [standings, setStandings] = useState(false);
+  const [standings, setStandings] = useState(view.phase === "rankings");
   const [peek, setPeek] = useState(false);
   const peeking = (on: boolean) => {
     setPeek(on);
@@ -110,7 +118,10 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const topic = view.catalog.find((t) => t.id === view.topic_vote?.selected_topic)?.name;
   const round = `Round ${view.round_id}`;
   const drawing = view.phase === "draw" || (view.phase === "roles" && ctx.drawPending);
-  const label =
+  const endLabels: Record<string,string> = {
+    last_word: "Last Word", results: "Results", punishment: "Drink or Dare", rankings: "Standings",
+  };
+  const label = endLabels[view.phase] ? round + " · " + endLabels[view.phase] :
     view.phase === "lobby"
       ? `${view.name} · ${ctx.players.length} of 12`
       : view.phase === "discussion"
@@ -128,7 +139,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
                   : `${round} · Topic`;
   // The seal holds your role once you have seen it and readied.
   const seal = view.private_role && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
-  const screen =
+  const screen = endLabels[view.phase] ? <RoundEnd ctx={ctx}/> :
     view.phase === "lobby" ? (
       <Lobby ctx={ctx} />
     ) : drawing && view.cards ? (
@@ -164,7 +175,11 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         {ctx.connection && <div className="v2-connection">{ctx.connection}</div>}
         {peek && <RolePeek ctx={ctx} />}
       </div>
-      <Drawer open={standings} title="Standings" onClose={() => setStandings(false)}>
+      <Drawer open={standings} title="Standings" onClose={() => setStandings(false)}
+        footer={view.phase === "rankings" && <div className="v2-drawer-foot">
+          {view.is_host ? <GameButton disabled={ctx.busy} onClick={() => ctx.send("next")}>Next round</GameButton> :
+            <p className="v2-line">Waiting for {ctx.name(view.host_id)} to start the next round.</p>}
+        </div>}>
         <Standings ctx={ctx} />
       </Drawer>
       <Drawer open={gear} title="Settings" onClose={() => setGear(false)}>
@@ -240,17 +255,20 @@ function RolePeek({ ctx }: { ctx: V2Ctx }) {
 
 function Standings({ ctx }: { ctx: V2Ctx }) {
   const manifest = useManifest();
-  const sorted = [...ctx.players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const sorted = [...ctx.view.players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   return (
     <>
       <p className="v2-line">First to {ctx.view.score_session.target} points</p>
-      <ol className="v2-standings">
+      <div className="v2-podium" aria-hidden="true">
+        {[sorted[1],sorted[0],sorted[2]].map(p=>p && <Art key={p.id} name={p.look+"-portrait"} alt={p.name}/>)}
+      </div>
+      <ol className="v2-standings standings">
         {sorted.map((p) => {
           const art = isLook(p.look) ? lookArt(p.look, "portrait", manifest) : null;
           return (
             <li key={p.id} className={p.id === ctx.view.my_id ? "mine" : undefined}>
-              {art ? <img src={art} alt="" /> : <span className="v2-portrait-blank" />}
-              <span>{p.name}</span>
+              {art ? <img src={art} alt={p.name} /> : <span className="v2-portrait-blank" />}
+              <span>{p.name}{p.left && " · Left"}<StandingTags cards={ctx.view.cards} id={p.id}/></span>
               <b>{p.points}</b>
             </li>
           );
@@ -650,19 +668,5 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
         )}
       </Takeover>
     </Table>
-  );
-}
-
-
-export function TimerRing({ remaining, total }: { remaining: number; total: number }) {
-  const fraction = Math.max(0, Math.min(1, remaining / Math.max(1, total)));
-  return (
-    <span className="v2-clock" role="timer" aria-label={Math.ceil(remaining / 1000) + " seconds left"}>
-      <svg viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" strokeWidth="3"
-          pathLength="1" strokeDasharray={fraction + " 1"} transform="rotate(-90 20 20)" />
-      </svg>
-      {Math.ceil(remaining / 1000)}
-    </span>
   );
 }

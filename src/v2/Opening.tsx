@@ -297,7 +297,7 @@ export function Draw({ ctx }: { ctx: V2Ctx }) {
               ) : (
                 <button className="v2-sealed" aria-label="Tap the card to reveal it"
                   onClick={() => { play("seal"); setShown(true); }}>
-                  <Art name="card-back" />
+                  <Art name="card-back-sm" />
                 </button>
               )}
               <p className="v2-line">{shown ? "Only you can see this card." : "Tap to reveal your card."}</p>
@@ -367,7 +367,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
             <>
               <h1 className="v2-role-title">For your eyes only</h1>
               <div className="v2-card-back">
-                <Art name="card-back" />
+                <Art name="card-back-sm" />
               </div>
               <p className="v2-line">Keep your screen private.</p>
               <Actions>
@@ -384,7 +384,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 animate={{ rotateY: 0, opacity: 1 }}
                 transition={{ duration: reduced ? 0 : MOTION.roleReveal, ease: MOTION.easeOut }}
               >
-                <Art name={`role-${role}`} className="v2-role-art" />
+                <Art name={`role-${role}-sm`} className="v2-role-art" />
                 <h1>{cast!.name}</h1>
                 <span className={`v2-ribbon ${side}`}>{side === "imposter" ? "Imposter side" : "Civilian side"}</span>
                 <p>{cast!.power}</p>

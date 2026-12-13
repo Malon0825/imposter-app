@@ -375,8 +375,8 @@ async function smokeBrowserGuests(page) {
     }
     for (const g of guests) {
       await g.page
-        .getByRole("heading", { name: "The standings", exact: true })
-        .waitFor();
+        .getByRole("heading", { name: modern ? "Standings" : "The standings", exact: true })
+        .first().waitFor();
       // The first guest reloads mid-round to test a locked vote, which
       // fetches the app again; only the second guest's round is clean.
       if (g !== guests[0])

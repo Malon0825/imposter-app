@@ -3073,6 +3073,9 @@ export default function App() {
         send,
         name: playerName,
         who,
+        roomSeen: roomSeen === view.round_id,
+        seeRoom: () => setRoomSeen(view.round_id),
+        report: () => { setReportTargets([]); setReportOpen(true); },
         openHelp: help,
         askLeave,
         openHand: () => setHandOpen(true),
@@ -4868,9 +4871,9 @@ export default function App() {
           </MotionSheet>
         )}
         {reportOpen && view?.phase === "results" && view.reporting && (
-          <MotionSheet key="report-round" className="complaint-sheet" labelledBy="report-round-title" busy={busy} onDismiss={() => setReportOpen(false)}>
+          <MotionSheet key="report-round" className={v2 ? "complaint-sheet v2-report" : "complaint-sheet"} labelledBy="report-round-title" busy={busy} onDismiss={() => setReportOpen(false)}>
             <button className="sheet-close icon-button" aria-label="Close report" disabled={busy} onClick={() => setReportOpen(false)}><Icon name="x" /></button>
-            <Type>Complaint · Round {view.round_id}</Type>
+            {v2 ? <p>More than half the table must report the same player for them to lose a point after the next completed round.</p> : <Type>Complaint · Round {view.round_id}</Type>}
             <h2 id="report-round-title">Report a rule violation</h2>
             <p className="muted">Select one or more players.</p>
             <div className="report-sheet-list" role="group" aria-label="Players to report">
@@ -4878,7 +4881,7 @@ export default function App() {
                 const checked = reportTargets.includes(id);
                 return <button key={id} type="button" className="report-sheet-row" role="checkbox" aria-checked={checked} disabled={busy} onClick={() => setReportTargets((current) => checked ? current.filter((id2) => id2 !== id) : [...current, id])}>
                   <span className={`report-sheet-check ${checked ? "checked" : ""}`}>{checked && <Icon name="check" size={16} />}</span>
-                  <Avatar player={person(id)} />
+                  {v2 ? <img className="v2-portrait" alt={playerName(id)} src={"/art/v2/" + person(id)?.look + "-portrait.webp"}/> : <Avatar player={person(id)} />}
                   <strong>{playerName(id)}</strong>
                   {checked && <Stamp slam className="reported-stamp">Reported</Stamp>}
                 </button>;

@@ -121,6 +121,9 @@ def v2_jobs() -> list[tuple[Path, Path, int]]:
         if width is None:
             sys.exit(f"No target size for {src.name}: name it as in design/v2-3d-v1/ASSET-PROMPTS.md.")
         jobs.append((src, V2_OUT / f"{name}.webp", width))
+        # HUD sizes are much smaller than the full-screen illustrations.
+        if name.startswith(("role-", "result-", "prop-drink", "prop-dare")):
+            jobs.append((src, V2_OUT / f"{name}-sm.webp", 320))
         # The ballot can show 23 topics. Send thumbnails, even on a cold cache.
         if name.startswith("topic-"):
             jobs.append((src, V2_OUT / f"{name}-sm.webp", 160))

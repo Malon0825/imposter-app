@@ -109,6 +109,26 @@ async function table(page) {
       await capture(escape?"21-verdict-escaped":"20-verdict-caught");
       const result=await wait("results");
       if(result.result.escaped!==escape)throw Error("Wrong verdict");
+      await page.getByRole("button",{name:"See the room"}).click();
+      await page.locator(".round-score-list").waitFor();
+      await capture("22-results-host-"+size);
+      await page.getByRole("button",{name:"Report a rule violation"}).click();
+      await capture("23-reports");
+      await page.getByRole("button",{name:"Close report"}).click();
+      await page.getByRole("button",{name:"Continue",exact:true}).click();
+      for(let n=0;n<size;n++){
+        const v=await state(party);
+        if(v.phase!=="punishment")break;
+        await page.getByText("Drink or Dare",{exact:true}).first().waitFor();
+        await capture("24-drink-or-dare-host");
+        const actor=all.find(s=>s.credentials.player_id===v.punishment.player_id);
+        await act(actor,"choice","dare");
+        await page.getByRole("button",{name:"Swap giver"}).waitFor();
+        await capture("24-drink-or-dare-dare");
+        await act(actor,"done");
+      }
+      await page.locator(".v2-standings").waitFor();
+      await capture("25-standings-host");
     } finally {
       clearInterval(beat);
       await page.evaluate(()=>sessionStorage.clear());

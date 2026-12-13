@@ -806,65 +806,130 @@
    "w": 512,
    "h": 512
   },
+  "prop-dare-sm.webp": {
+   "bytes": 8260,
+   "w": 320,
+   "h": 320
+  },
   "prop-dare.webp": {
    "bytes": 14690,
    "w": 512,
    "h": 512
+  },
+  "prop-drink-sm.webp": {
+   "bytes": 15392,
+   "w": 320,
+   "h": 320
   },
   "prop-drink.webp": {
    "bytes": 28464,
    "w": 512,
    "h": 512
   },
+  "result-caught-sm.webp": {
+   "bytes": 20932,
+   "w": 320,
+   "h": 320
+  },
   "result-caught.webp": {
    "bytes": 37760,
    "w": 512,
    "h": 512
+  },
+  "result-correct-sm.webp": {
+   "bytes": 18164,
+   "w": 320,
+   "h": 320
   },
   "result-correct.webp": {
    "bytes": 34112,
    "w": 512,
    "h": 512
   },
+  "result-escaped-sm.webp": {
+   "bytes": 21686,
+   "w": 320,
+   "h": 320
+  },
   "result-escaped.webp": {
    "bytes": 39732,
    "w": 512,
    "h": 512
+  },
+  "result-spotted-sm.webp": {
+   "bytes": 17520,
+   "w": 320,
+   "h": 320
   },
   "result-spotted.webp": {
    "bytes": 33382,
    "w": 512,
    "h": 512
   },
+  "result-wrong-sm.webp": {
+   "bytes": 17870,
+   "w": 320,
+   "h": 320
+  },
   "result-wrong.webp": {
    "bytes": 35134,
    "w": 512,
    "h": 512
+  },
+  "role-accomplice-sm.webp": {
+   "bytes": 34912,
+   "w": 320,
+   "h": 320
   },
   "role-accomplice.webp": {
    "bytes": 96670,
    "w": 640,
    "h": 640
   },
+  "role-decoy-sm.webp": {
+   "bytes": 13280,
+   "w": 320,
+   "h": 320
+  },
   "role-decoy.webp": {
    "bytes": 39300,
    "w": 640,
    "h": 640
+  },
+  "role-detective-sm.webp": {
+   "bytes": 27484,
+   "w": 320,
+   "h": 320
   },
   "role-detective.webp": {
    "bytes": 90670,
    "w": 640,
    "h": 640
   },
+  "role-gambler-sm.webp": {
+   "bytes": 17808,
+   "w": 320,
+   "h": 320
+  },
   "role-gambler.webp": {
    "bytes": 44068,
    "w": 640,
    "h": 640
   },
+  "role-imposter-sm.webp": {
+   "bytes": 25520,
+   "w": 320,
+   "h": 320
+  },
   "role-imposter.webp": {
    "bytes": 68470,
    "w": 640,
    "h": 640
+  },
+  "role-judge-sm.webp": {
+   "bytes": 18370,
+   "w": 320,
+   "h": 320
   },
   "role-judge.webp": {
    "bytes": 51602,
@@ -1297,11 +1362,17 @@
   "roles": [
    "frame-civilian.webp",
    "frame-imposter.webp",
+   "role-accomplice-sm.webp",
    "role-accomplice.webp",
+   "role-decoy-sm.webp",
    "role-decoy.webp",
+   "role-detective-sm.webp",
    "role-detective.webp",
+   "role-gambler-sm.webp",
    "role-gambler.webp",
+   "role-imposter-sm.webp",
    "role-imposter.webp",
+   "role-judge-sm.webp",
    "role-judge.webp"
   ],
   "table": [
@@ -1369,12 +1440,19 @@
    "pearls-talk.webp"
   ],
   "results": [
+   "prop-dare-sm.webp",
    "prop-dare.webp",
+   "prop-drink-sm.webp",
    "prop-drink.webp",
+   "result-caught-sm.webp",
    "result-caught.webp",
+   "result-correct-sm.webp",
    "result-correct.webp",
+   "result-escaped-sm.webp",
    "result-escaped.webp",
+   "result-spotted-sm.webp",
    "result-spotted.webp",
+   "result-wrong-sm.webp",
    "result-wrong.webp"
   ],
   "rules": [
