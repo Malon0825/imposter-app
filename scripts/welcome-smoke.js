@@ -22,7 +22,7 @@ async function welcome(page) {
   const p=await page.context().newPage();
   try {
     await p.setViewportSize({width:320,height:640});
-    await p.goto(base+"/?ui=v2");
+    await p.goto(base+"/");
     await button(p,"Join party").click();
     await capture(p,"04-join-scan");
     await button(p,"Enter invitation instead").click();

@@ -1,8 +1,6 @@
-import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "./icons";
-import { MOTION } from "./motion";
-import type { RoundRevealStage, RoundRule } from "./types";
-import { CardBacks, Stamp, Type, appArt } from "./theme";
+import type { RoundRule } from "./types";
+import { appArt } from "./theme";
 
 export const ROUND_RULES = {
   classic: {
@@ -82,45 +80,6 @@ export function RuleIndicator({ rule }: { rule: RoundRule }) {
         {ROUND_RULES[rule].name} · {ROUND_RULES[rule].reminder}
       </span>
     </p>
-  );
-}
-
-export function RuleReveal({ rule, reveal }: { rule: RoundRule; reveal?: RoundRevealStage | null }) {
-  const reduced = useReducedMotion();
-  const copy = ROUND_RULES[rule];
-  if (reveal?.stage === "shuffle" && !reduced) return (
-    <div className="rule-shuffle center-stage">
-      <h1>Choosing this round’s rule.</h1>
-      <motion.div className="shuffle-backs" animate={{ rotate: [-7, 5, -3] }} transition={{ duration: 1.25 }}><CardBacks /></motion.div>
-      <Type className="shuffle-note">Everyone gets the same rule</Type>
-    </div>
-  );
-  return (
-    <>
-      <div className="rule-reveal-heading">
-        <h1>{copy.headline}</h1>
-        <p className="muted">The rule for everyone this round.</p>
-      </div>
-      <motion.div
-        className="round-rule-card"
-        initial={reduced || !reveal?.shuffled || reveal.remaining_ms < 2450 ? false : { transformPerspective: 850, rotateY: -75, opacity: 0 }}
-        animate={{ opacity: 1, rotateY: 0 }}
-        transition={{
-          duration: reduced ? 0 : MOTION.roleReveal,
-          ease: MOTION.easeOut,
-        }}
-      >
-        <Type className="rule-card-label">This round</Type>
-        <Stamp className="rule-card-stamp">In effect</Stamp>
-        <div className="rule-art-frame"><RuleArt rule={rule} /></div>
-        <h2>{copy.name}</h2>
-        <p>{copy.short}</p>
-      </motion.div>
-      <div className="rule-reveal-next center">
-        <strong>Topic voting opens next</strong>
-        {!reduced && reveal && <div className="rule-countdown" aria-hidden="true"><motion.span key={reveal.stage} initial={{ scaleX: reveal.remaining_ms / reveal.total_ms }} animate={{ scaleX: 0 }} transition={{ duration: reveal.remaining_ms / 1000, ease: "linear" }} /></div>}
-      </div>
-    </>
   );
 }
 

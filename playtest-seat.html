@@ -12,9 +12,7 @@
       // Only one phone plays sound, or every shared sound plays seven times.
       // The table then hands sound to whichever phone you bring up.
       localStorage.setItem("imposter.sound", params.get("sound") === "on" ? "on" : "off");
-      // playtest.html?ui=v2 (or v1) passes the screen version through.
-      const ui = params.get("ui");
-      location.replace(ui ? `/?ui=${encodeURIComponent(ui)}` : "/");
+      location.replace("/");
     </script>
   </body>
 </html>

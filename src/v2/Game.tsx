@@ -8,7 +8,7 @@ import { WantedPoster, StandingTags } from "../cards/Results";
 // voting and the verdict. App.tsx still owns the game state and actions and
 // hands them over in a V2Ctx; pieces with card or clue logic (the clue board,
 // ballot cards, Cold Feet, Your cards) are the existing components, restyled
-// later. Shown with ?ui=v2 (flag.ts).
+// to match the table.
 import { useEffect, useState, type ReactNode } from "react";
 import type { CastRole, Player, RoundOutcome, View } from "../types";
 import { CAST, baitDecoy } from "../full-cast";

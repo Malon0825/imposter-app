@@ -1,14 +1,11 @@
 async function smokeBrowserGuests(page) {
-  const modern = new URL(page.url()).searchParams.get("ui") === "v2";
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(modern ? ".v2-word" : ".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word")).first().waitFor();
     if (await see.count()) await see.click();
   };
-  const lobby = (p) => modern
-    ? p.locator(".v2-topbar-label").filter({ hasText: /^Offline friends · / })
-    : p.getByRole("heading", { name: "Offline friends", exact: true });
+  const lobby = (p) => p.locator(".v2-topbar-label").filter({ hasText: /^Offline friends · / });
   const base = new URL(page.url()).origin;
   const assert = (value, message) => {
     if (!value) throw Error(message);
@@ -120,9 +117,6 @@ async function smokeBrowserGuests(page) {
           failures.push(`External dependency: ${r.url().split("#")[0]}`);
       });
       // Leave the signed invitation URL intact.
-      if (modern) await context.addInitScript(() => {
-        if (location.protocol === "http:") localStorage.setItem("imposter.ui", "v2");
-      });
       await p.goto(invitation);
       await p
         .getByRole("button", { name: "Continue in browser", exact: true })
@@ -236,7 +230,7 @@ async function smokeBrowserGuests(page) {
         p = replacement;
       }
       const readyRequest=p.waitForRequest(req=>req.url().endsWith("/guest/action"));
-      await p.getByRole("button", { name: modern ? "I'm ready" : "I’m ready", exact: true }).click();
+      await p.getByRole("button", { name: "I'm ready", exact: true }).click();
       const guestHeaders=await (await readyRequest).allHeaders();
       delete guestHeaders["content-length"];
       if(i===1) {
@@ -262,7 +256,7 @@ async function smokeBrowserGuests(page) {
     for (const g of guests) {
       await g.page.getByRole("button", { name: "Food", exact: true }).click();
       await g.page
-        .getByRole("button", { name: modern ? "Lock my votes" : "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .click();
     }
     const dealt = await waitPhase("roles");
@@ -284,18 +278,14 @@ async function smokeBrowserGuests(page) {
       await p.screenshot({
         path: `output/playwright/web-guest-${guest.name.toLowerCase()}-role.png`,
       });
-      const imposter = modern ? await p.locator(".v2-role .v2-stamp").count() : await p
-        .getByRole("heading", { name: "You are the imposter", exact: true })
-        .count();
+      const imposter = await p.locator(".v2-role .v2-stamp").count();
       views.push({
         my_id: guest.session.credentials.player_id,
         private_role: { imposter: !!imposter },
       });
       await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
       assert(
-        modern
-          ? await p.locator(".v2-word, .v2-role-card, .v2-intel").count() === 0
-          : (await p.locator(".role-back").evaluate((el) => getComputedStyle(el).visibility)) === "hidden",
+        await p.locator(".v2-word, .v2-role-card, .v2-intel").count() === 0,
         "Page exit left the private face visible",
       );
       await p
@@ -331,11 +321,11 @@ async function smokeBrowserGuests(page) {
           : imposter;
       const targetName = publicView.players.find((p) => p.id === target).name;
       await guest.page
-        .locator(modern ? "button.v2-seat-box" : ".ballot-row")
+        .locator("button.v2-seat-box")
         .filter({ hasText: targetName })
         .click();
       await guest.page
-        .getByRole("button", { name: modern ? "Lock my vote" : "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .click();
       if (guest === guests[0]) {
         await guest.page
@@ -387,7 +377,7 @@ async function smokeBrowserGuests(page) {
     }
     for (const g of guests) {
       await g.page
-        .getByRole("heading", { name: modern ? "Standings" : "The standings", exact: true })
+        .getByRole("heading", { name: "Standings", exact: true })
         .first().waitFor();
       // The first guest reloads mid-round to test a locked vote, which
       // fetches the app again; only the second guest's round is clean.

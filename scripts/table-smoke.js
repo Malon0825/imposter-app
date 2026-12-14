@@ -40,7 +40,7 @@ async function table(page) {
       if(!guest) {
         guest=await page.context().newPage();
         await guest.setViewportSize({width:360,height:740});
-        await guest.goto(base+"/?ui=v2");
+        await guest.goto(base+"/");
       }
       await guest.evaluate(data=>sessionStorage.setItem("imposter.session.v1",JSON.stringify(data)),session);
       await guest.reload();
@@ -57,7 +57,7 @@ async function table(page) {
       beat=setInterval(()=>all.slice(1).forEach(s=>state(s).catch(()=>{})),1000);
       await page.setViewportSize({width,height:width===320?640:800});
       await page.evaluate(data=>sessionStorage.setItem("imposter.session.v1",JSON.stringify(data)),party);
-      await page.goto(base+"/?ui=v2");
+      await page.goto(base+"/");
       await page.locator(".v2-seat-box").first().waitFor();
       await capture("08-lobby-host-"+size);
       if(size===6) {

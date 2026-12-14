@@ -85,7 +85,7 @@
           box.className = "seat";
           const frame = document.createElement("iframe");
           frame.allow = "autoplay";
-          frame.src = `http://seat${i}.localhost:${location.port}/playtest-seat.html#` + new URLSearchParams({ session: JSON.stringify(s), sound: i === 0 ? "on" : "off", ui: new URLSearchParams(location.search).get("ui") ?? "" });
+          frame.src = `http://seat${i}.localhost:${location.port}/playtest-seat.html#` + new URLSearchParams({ session: JSON.stringify(s), sound: i === 0 ? "on" : "off" });
           const label = document.createElement("span");
           label.className = "label";
           label.textContent = names[i] + (i === 0 ? " · host" : "");

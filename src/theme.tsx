@@ -1,4 +1,3 @@
-import { v2Enabled } from "./v2/flag";
 // The noir case-file theme (design/app-revamp-v1): small pieces layered on the
 // approved system. Typewriter labels, rubber stamps, kraft paper, mugshots and
 // engraved art appear only where they carry meaning; buttons and body text
@@ -11,9 +10,7 @@ import { motion, useReducedMotion } from "motion/react";
 export const appArt = (name: string) => `/art/app/${name}.webp`;
 /** Card art by id (and the shared back), at full or hand size. */
 export const cardArt = (id: string, small = false) =>
-  v2Enabled()
-    ? `/art/v2/${id === "card-back" ? id : "card-" + id}${small ? "-sm" : ""}.webp`
-    : `/art/cards/${id}${small ? "-sm" : ""}.webp`;
+  `/art/v2/${id === "card-back" ? id : "card-" + id}${small ? "-sm" : ""}.webp`;
 
 /** Typewriter label: case numbers, field names, side notes. Never body copy. */
 export function Type({
@@ -75,27 +72,6 @@ export function Stamp({
   );
 }
 
-/** An engraved illustration from the app art set. Decorative by default. */
-export function Art({
-  name,
-  className = "",
-  alt = "",
-}: {
-  name: string;
-  className?: string;
-  alt?: string;
-}) {
-  return (
-    <img
-      className={`app-art ${className}`}
-      src={appArt(name)}
-      alt={alt}
-      draggable={false}
-      decoding="async"
-    />
-  );
-}
-
 /** The engraved card back, fanned. Replaces the old paper cards. */
 export function CardBacks({
   count = 3,
@@ -117,44 +93,6 @@ export function CardBacks({
         />
       ))}
     </div>
-  );
-}
-
-/** Booking photo: the player's initials against a height chart, name on a board. */
-export function BookingPhoto({
-  initials,
-  label,
-}: {
-  initials: string;
-  label: string;
-}) {
-  return (
-    <div className="booking" aria-hidden="true">
-      <div className="booking-marks">
-        <span>6'</span>
-        <span>5'</span>
-        <span>4'</span>
-        <span>3'</span>
-      </div>
-      <span className="booking-face">{initials || "?"}</span>
-      <span className="nameplate type">{label}</span>
-    </div>
-  );
-}
-
-/** A mugshot frame around an avatar, with a typed caption board. */
-export function Mugshot({
-  children,
-  caption,
-}: {
-  children: ReactNode;
-  caption: string;
-}) {
-  return (
-    <figure className="mugshot">
-      <div className="mugshot-frame">{children}</div>
-      <figcaption className="type">{caption}</figcaption>
-    </figure>
   );
 }
 

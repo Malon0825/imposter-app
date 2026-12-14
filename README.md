@@ -192,7 +192,7 @@ Use `scripts/party-load-smoke.js` to hold a party of eight at the client's real 
 
 Run `npm run build`, then `scripts/web-guest-smoke.js` the same way, to play a mixed native/browser round. It also checks what a browser guest downloads from the host: at most 1.5 MB to the join screen, 1.5 MB more to the lobby, and 1 MB per round ([2.0 build spec](design/v2-3d-v1/BUILD-SPEC.md) §7). On 2026-11-26 the current app measured 751 KB, 52 KB and 617 KB.
 
-The illustrated table is a 2.0 review build on the v2 branch. Use `?ui=v2` to preview it before the cutover. The public Android download is still 1.3.4. The standalone component preview is `v2-kit.html`.
+The illustrated table is a 2.0 review build on the v2 branch. It opens by default in this checkout. The public Android download is still 1.3.4. The standalone component preview is `v2-kit.html`.
 
 Use `scripts/shared-link-smoke.js` to confirm a party link pasted into a group chat survives the chat app's redirect and joins cleanly from fresh in-app browsers on iPhone and Android.
 

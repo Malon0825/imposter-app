@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -39,60 +38,39 @@ import type {
   RecoveryData,
   CastRole,
   RoundOutcome,
-  RoundVerdict,
   SessionData,
-  Topic,
   View,
 } from "./types";
 import { Icon } from "./icons";
-import { ROUND_RULES, RandomRulesSwitch, RuleArt, RuleIndicator, RuleReveal } from "./round-rules";
+import { ROUND_RULES, RandomRulesSwitch, RuleArt, RuleIndicator } from "./round-rules";
 import { RoleClue, RoleMeaning } from "./role-meaning";
-import { BallotRole, baitDecoy, CAST, CastLineup, castCopy, judgeDoubles, PickChips, RoleBadge, RoleIntel, RoleStage, specials } from "./full-cast";
-import { RoundScores } from "./round-score";
+import { baitDecoy, CAST, castCopy, RoleBadge, RoleIntel } from "./full-cast";
 import {
   MOTION,
   useDelayedBusy,
-  usePageVisible,
   type ScreenMotion,
 } from "./motion";
 import {
   CheckStroke,
   ExpandSection,
-  LockedVoteArt,
   MotionSheet,
-  ProgressDots,
-  ScoreValue,
   ScreenTransition,
   SelectionCheck,
 } from "./motion-ui";
 import { play as playSound, playShared, setSound, soundOn, onSoundChange } from "./sound";
-import { HandButton, HandSheet, PlayableNudge } from "./cards/Hand";
+import { HandSheet } from "./cards/Hand";
 import { Announcements } from "./cards/Announce";
-import { DrawScreen } from "./cards/Draw";
 import { centre as fxCentre, flash as fxFlash, ring as fxRing, shake as fxShake, sparks as fxSparks } from "./cards/fx";
-import { BountyNote, CardsReplay, cardLineLabel, StandingTags, StoryOfTheNight, WantedPoster } from "./cards/Results";
+import { StoryOfTheNight } from "./cards/Results";
 import {
-  BallotCardSlot,
-  ballotCardReady,
   CardTextSwitch,
-  ColdFeet,
-  LastWordScreen,
-  PlaysStrip,
   PowerCardsSwitch,
-  PublicNotes,
   type BallotCard,
   type Who,
 } from "./cards/Round";
-import { Art, BookingPhoto, CardBacks, Mugshot, Stamp, TopicEmblem, Type, cardArt } from "./theme";
+import { CardBacks, Stamp, TopicEmblem, Type } from "./theme";
 import { Home, LookPicker, Finale } from "./v2/Bookends";
 import { V2Game, V2_PHASES, type V2Ctx } from "./v2/Game";
-import { v2Enabled } from "./v2/flag";
-import {
-  Confetti,
-  DareArrow,
-  Rays,
-} from "./illustrations";
-
 type Page =
   | "web_join"
   | "recover"
@@ -105,7 +83,6 @@ type Page =
   | "wifi"
   | "identity"
   | "topics"
-  | "session_setup"
   | "help"
   | "story"
   | null;
@@ -152,26 +129,6 @@ const OUTCOME_STAMP: Record<RoundOutcome, string> = {
 };
 const goodOutcome = (o: RoundOutcome | null | undefined) =>
   o === "correct" || o === "escaped";
-const recapItem = {
-  hidden: { opacity: 0, y: 12 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.32, ease: MOTION.easeOut } },
-};
-const signed = (value: number) =>
-  value < 0 ? `−${Math.abs(value)}` : `+${value}`;
-function SessionProgress({ score, target }: { score: number; target: number }) {
-  return (
-    <div className="session-progress">
-      <p className="muted compact">
-        {score} / {target} · Session target
-      </p>
-      <progress
-        aria-label="Progress toward session target"
-        value={Math.min(score, target)}
-        max={target}
-      />
-    </div>
-  );
-}
 function Avatar({
   player,
   large = false,
@@ -196,18 +153,6 @@ function Cards({ className = "" }: { className?: string }) {
   return <CardBacks className={`cards-art ${className}`} />;
 }
 /** Who a waiting screen is still waiting for, by name. */
-function WaitingOn({ names, label = "Waiting for:" }: { names: string[]; label?: string }) {
-  if (!names.length) return null;
-  return (
-    <p className="waiting-on" role="status">
-      <span className="muted">{label}</span>
-      {names.map((n, i) => (
-        <b key={i}>{n}</b>
-      ))}
-    </p>
-  );
-}
-
 function Button({
   children,
   onClick,
@@ -272,430 +217,8 @@ function Header({
     </>
   );
 }
-function TopicVoting({
-  view,
-  busy,
-  send,
-  leave,
-  remove,
-  notice,
-  settings,
-  invitation,
-}: {
-  view: View;
-  busy: boolean;
-  send: (kind: string, value?: unknown) => void;
-  leave: () => void;
-  remove: (player: Player) => void;
-  notice: ReactNode;
-  settings: ReactNode;
-  invitation?: ReactNode;
-}) {
-  const vote = view.topic_vote!;
-  const rule = view.round_rule;
-  const nonverbal = rule === "act_it" || rule === "sound_only";
-  const reduced = useReducedMotion();
-  const draftKey = `imposter.topic-draft.${view.id}.${view.my_id}.${view.round_id}`;
-  const [selected, setSelected] = useState<string[]>(() => {
-    try {
-      const saved: unknown = JSON.parse(preferences.getItem(draftKey) || "[]");
-      return Array.isArray(saved)
-        ? saved.filter(
-            (id): id is string =>
-              typeof id === "string" && vote.available_topics.includes(id),
-          )
-        : [];
-    } catch {
-      return [];
-    }
-  });
-  const [search, setSearch] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const submitted = vote.my_topics !== null;
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [showResults, submitted]);
-  useEffect(() => {
-    if (submitted) preferences.removeItem(draftKey);
-  }, [submitted, draftKey]);
-  const toggle = (id: string) => {
-    if (busy || submitted) return;
-    setSelected((old) => {
-      const next = old.includes(id)
-        ? old.filter((t) => t !== id)
-        : [...old, id];
-      preferences.setItem(draftKey, JSON.stringify(next));
-      return next;
-    });
-  };
-  const names = (ids: string[]) =>
-    ids
-      .map((id) => view.catalog.find((t) => t.id === id)?.name || id)
-      .join(" + ");
-  const pending = view.players.filter(
-    (p) => vote.player_ids.includes(p.id) && !vote.submitted_ids.includes(p.id),
-  );
-  const controls = pending.filter((p) => p.id !== view.my_id);
-  const waiting = (text: string) => <p className="muted center">{text}</p>;
-  const pendingList = () => (
-    <details className="topic-pending">
-      <summary>
-        Waiting for {pending.map((p) => p.name).join(", ") || "everyone"}
-      </summary>
-      {controls.map((p) => (
-        <div className="topic-pending-row" key={p.id}>
-          <span>
-            {p.name}
-            {!p.connected ? " · Reconnecting" : " · Not voted"}
-          </span>
-          {view.is_host && (
-            <button
-              className="inline-link"
-              disabled={busy}
-              onClick={() => remove(p)}
-            >
-              Remove {p.name}
-            </button>
-          )}
-        </div>
-      ))}
-    </details>
-  );
-  if (view.phase === "topic_voting") {
-    const featured =
-      rule === "sound_only"
-        ? ["animals", "music", "nature", "travel", "sports", "everyday"]
-        : ["everyday", "food", "animals", "nature", "movies", "music"];
-    const topics = view.catalog
-      .filter((t) => vote.available_topics.includes(t.id))
-      .sort((a, b) => {
-        const order = (id: string) =>
-          featured.includes(id) ? featured.indexOf(id) : 6;
-        return order(a.id) - order(b.id);
-      })
-      .filter((t) => t.name.toLowerCase().includes(search.toLowerCase()));
-    return (
-      <>
-        <Header
-          title={`Round ${view.round_id} · Topic vote`}
-          back={leave}
-          notice={notice}
-          right={
-            <div className="party-header-actions">
-              {!submitted && (
-                <button
-                  className="icon-button"
-                  aria-label={
-                    searching ? "Close topic search" : "Search topics"
-                  }
-                  onClick={() => {
-                    setSearching(!searching);
-                    setSearch("");
-                  }}
-                >
-                  <Icon name={searching ? "x" : "search"} size={21} />
-                </button>
-              )}
-              {settings}
-              {invitation}
-            </div>
-          }
-        />
-        {submitted ? (
-          <>
-            <div className="center-stage topic-locked">
-              <LockedVoteArt />
-              <h1>Your topics are locked</h1>
-              {rule && rule !== "classic" && <RuleIndicator rule={rule} />}
-              <p className="muted">You chose {names(vote.my_topics!)}.</p>
-              <p>Results appear when everyone votes.</p>
-            </div>
-            <div className="topic-vote-progress" role="status">
-              <ProgressDots
-                linked
-                count={vote.player_ids.length}
-                filled={vote.submitted_ids.length}
-              />
-              <p className="muted">
-                {vote.submitted_ids.length} of {vote.player_ids.length} players
-                voted
-              </p>
-            </div>
-            {pendingList()}
-            <div className="actions">
-              <Button disabled>Waiting for everyone</Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1>What should we play?</h1>
-            {rule && rule !== "classic" && <RuleIndicator rule={rule} />}
-            <p className="muted topic-ballot-copy">
-              {rule === "sound_only"
-                ? "Only topics with sound-ready words."
-                : rule === "act_it"
-                  ? "Only topics with words you can act out."
-                  : "Choose one or more topics."}
-            </p>
-            <ExpandSection open={searching}>
-              <input
-                className="search-input"
-                aria-label="Search topics"
-                placeholder="Find a topic…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </ExpandSection>
-            <div className="topic-scroll">
-              <div className="topic-grid">
-                {topics.map((t) => (
-                  <motion.button
-                    key={t.id}
-                    disabled={busy}
-                    whileTap={reduced ? undefined : { scale: 0.975 }}
-                    transition={MOTION.press}
-                    className={`topic-tile ${selected.includes(t.id) ? "selected" : ""}`}
-                    aria-pressed={selected.includes(t.id)}
-                    onClick={() => toggle(t.id)}
-                  >
-                    {t.opt_in && <small className="opt-in">Opt-in</small>}
-                    {selected.includes(t.id) && (
-                      <span className="topic-check">
-                        <SelectionCheck>
-                          <CheckStroke size={16} />
-                        </SelectionCheck>
-                      </span>
-                    )}
-                    <TopicEmblem id={t.id} />
-                    <strong>{t.name}</strong>
-                  </motion.button>
-                ))}
-              </div>
-              {!topics.length && (
-                <p className="muted center">No topics match your search.</p>
-              )}
-            </div>
-            <div className="topic-vote-progress" role="status">
-              <ProgressDots
-                linked
-                count={vote.player_ids.length}
-                filled={vote.submitted_ids.length}
-              />
-              <p className="muted">
-                {vote.submitted_ids.length} of {vote.player_ids.length} players
-                voted
-              </p>
-            </div>
-            <div className="sticky-actions">
-              <p className="muted center">
-                {selected.length} topic{selected.length === 1 ? "" : "s"}{" "}
-                selected
-              </p>
-              <Button
-                disabled={busy || !selected.length}
-                onClick={() => send("topic_vote", selected)}
-              >
-                Lock my vote
-              </Button>
-              <p className="muted center topic-footer-note">
-                Results appear when everyone votes.
-              </p>
-            </div>
-          </>
-        )}
-      </>
-    );
-  }
-  const counts = vote.counts || {};
-  const leaders = [...vote.leaders].sort(
-    (a, b) =>
-      view.catalog.findIndex((t) => t.id === a) -
-      view.catalog.findIndex((t) => t.id === b),
-  );
-  const leaderNames = leaders.map(
-    (id) => view.catalog.find((t) => t.id === id)?.name || id,
-  );
-  const leaderText =
-    leaderNames.length < 2
-      ? leaderNames[0]
-      : `${leaderNames.slice(0, -1).join(", ")} and ${leaderNames.at(-1)}`;
-  const chosen = view.catalog.find((t) => t.id === vote.selected_topic);
-  const tied = vote.leaders.length > 1;
-  const chance = Number.isInteger(100 / vote.leaders.length)
-    ? `${100 / vote.leaders.length}%`
-    : `1 in ${vote.leaders.length}`;
-  const countLabel = (id: string) =>
-    `${counts[id] || 0} vote${counts[id] === 1 ? "" : "s"}`;
-  const result = view.phase === "topic_results" || showResults;
-  return (
-    <>
-      <Header
-        title={`Round ${view.round_id} · ${result ? "Topic result" : "Topic chosen"}`}
-        back={showResults ? () => setShowResults(false) : leave}
-        notice={notice}
-        right={
-          invitation ? (
-            <div className="party-header-actions">
-              {settings}
-              {invitation}
-            </div>
-          ) : (
-            settings
-          )
-        }
-      />
-      {rule && rule !== "classic" && (
-        <div className="topic-result-rule">
-          <RuleIndicator rule={rule} />
-        </div>
-      )}
-      {result ? (
-        <>
-          <h1>{tied ? "It’s a tie." : "The votes are in."}</h1>
-          <p className="muted topic-result-copy">
-            {tied
-              ? `${leaderText} lead with ${counts[leaders[0]]} votes each.`
-              : `${leaderText} received the most votes.`}
-          </p>
-          <div className="topic-result-list">
-            <div className="topic-leaders">
-              {leaders.map((id) => {
-                const t = view.catalog.find((t) => t.id === id)!;
-                return (
-                  <div className="topic-leader" key={id}>
-                    <TopicEmblem id={t.id} />
-                    <div>
-                      <strong>{t.name}</strong>
-                      <span>{countLabel(id)}</span>
-                    </div>
-                    <div className="topic-chance">
-                      <strong>{chance}</strong>
-                      <span>chance</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {Object.keys(counts).some((id) => !vote.leaders.includes(id)) && (
-              <>
-                <p className="muted topic-also-title">Also voted</p>
-                <div className="topic-also">
-                  {Object.keys(counts)
-                    .filter((id) => !vote.leaders.includes(id))
-                    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b))
-                    .map((id) => (
-                      <div key={id}>
-                        <strong>{names([id])}</strong>
-                        <span>{countLabel(id)}</span>
-                      </div>
-                    ))}
-                </div>
-              </>
-            )}
-          </div>
-          <p className="muted center">
-            {vote.submitted_ids.length} of {vote.player_ids.length} players
-            voted
-          </p>
-          <p className="muted center compact">
-            {tied
-              ? "Only tied leaders enter the draw."
-              : "The highest-voted topic wins."}
-          </p>
-          <div className="actions">
-            {showResults ? (
-              <Button onClick={() => setShowResults(false)}>
-                Back to topic
-              </Button>
-            ) : view.is_host ? (
-              <Button disabled={busy} onClick={() => send("draw_topic")}>
-                Draw topic
-              </Button>
-            ) : (
-              waiting("Waiting for the host to draw the topic.")
-            )}
-            <p className="muted center compact">
-              {tied
-                ? "Equal chance. One draw."
-                : "One vote per selected topic."}
-            </p>
-          </div>
-        </>
-      ) : chosen ? (
-        <>
-          <div className="topic-chosen-heading">
-            <Type>Tonight’s case</Type>
-            <h1>{chosen.name} it is.</h1>
-            <p className="muted">The topic for this round.</p>
-          </div>
-          <motion.div
-            className="chosen-topic-card"
-            initial={reduced ? false : { opacity: 0, y: 8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{
-              duration: reduced ? 0 : MOTION.roleReveal,
-              ease: MOTION.easeOut,
-            }}
-          >
-            <Stamp className="topic-chosen-stamp" slam delay={0.25}>Chosen</Stamp>
-            <span className="topic-emblem-frame"><TopicEmblem id={chosen.id} /></span>
-            <h2>{chosen.name}</h2>
-            <p>
-              {countLabel(chosen.id)} ·{" "}
-              {tied
-                ? vote.leaders.length === 2
-                  ? "Won the 50/50 draw"
-                  : `Chosen from ${vote.leaders.length} tied topics`
-                : nonverbal
-                  ? "Most selected"
-                  : "Top vote"}
-            </p>
-          </motion.div>
-          <div className="topic-next-copy">
-            <h2>Everyone plays this topic.</h2>
-            <p className="muted">Your private card comes next.</p>
-          </div>
-          <div className="actions">
-            <Button kind="text" onClick={() => setShowResults(true)}>
-              View votes
-            </Button>
-            {view.deal_error && view.is_host ? (
-              <>
-                <p role="alert" className="terra">{view.deal_error}</p>
-                <Button disabled={busy} onClick={() => send("begin_round")}>Retry deal</Button>
-              </>
-            ) : waiting(view.players.some((p) => !p.left && !p.connected)
-              ? "Waiting for everyone to reconnect."
-              : "Dealing private cards…")}
-            {nonverbal && (
-              <p className="muted center compact">
-                {ROUND_RULES[rule].name} stays for the whole round.
-              </p>
-            )}
-            {view.is_host &&
-              view.players
-                .filter((p) => !p.left && !p.connected && p.id !== view.my_id)
-                .map((p) => (
-                  <button
-                    key={p.id}
-                    className="inline-link"
-                    disabled={busy}
-                    onClick={() => remove(p)}
-                  >
-                    Remove {p.name}
-                  </button>
-                ))}
-          </div>
-        </>
-      ) : null}
-    </>
-  );
-}
-
 export default function App() {
   const reduced = useReducedMotion();
-  const visible = usePageVisible();
   const [page, setPage] = useState<Page>(webGuest ? "web_join" : "home");
   const [direction, setDirection] = useState(1);
   const [returnPage, setReturnPage] = useState<Page>("home");
@@ -733,7 +256,6 @@ export default function App() {
   const [roomSeen, setRoomSeen] = useState<number | null>(null);
   // The round whose Full Cast role screen this player has moved past.
   const [roleSeen, setRoleSeen] = useState<number | null>(null);
-  const [targetScore, setTargetScore] = useState(15);
   const [clueEditor, setClueEditor] = useState<{
     round: number;
     turn: number;
@@ -747,9 +269,7 @@ export default function App() {
   // Power cards: the hand sheet, the card sent with a vote, and the host's
   // OK to open the vote while a clue is still owed.
   const [handOpen, setHandOpen] = useState(false);
-  // 2.0 screens (?ui=v2) and their role seal, held to peek.
   const [selectedLook, setLook] = useState("");
-  const [v2] = useState(v2Enabled);
   const [peeking, setPeeking] = useState(false);
   // A new phase is a new screen: the hand closes rather than covering it.
   useEffect(() => setHandOpen(false), [view?.phase, view?.round_id]);
@@ -1289,7 +809,6 @@ export default function App() {
           wifi: "scan",
           identity: "wifi",
           topics: null,
-          session_setup: null,
           secret: null,
         };
         nav(parent[page] ?? (view ? null : "home"));
@@ -1400,7 +919,6 @@ export default function App() {
       wifi: 3,
       identity: 4,
       topics: 1,
-      session_setup: 1,
       help: 10,
     };
     setDirection(
@@ -1434,9 +952,6 @@ export default function App() {
     name: playerName,
     avatar: (id) => <Avatar player={person(id)} mine={id === view?.my_id} />,
   };
-  const handButton = view?.cards?.on ? (
-    <HandButton view={view} onOpen={() => setHandOpen(true)} />
-  ) : null;
   const activePlayers = view?.players.filter((p) => !p.left) || [];
   // Shared sound beats: each plays once per round on every phone, from the
   // same moment the host already times for the screens.
@@ -1890,15 +1405,6 @@ export default function App() {
   };
   const kickoffToggle = <RandomRulesSwitch checked={!!view?.random_rules} disabled={busy} toggle={() => send("random_rules", !view?.random_rules)} />;
   const canSkipRound = !!view?.is_host && ["rule_reveal", "topic_voting", "topic_chosen", "roles", "discussion", "voting"].includes(view.phase);
-  const settingsButton = view?.is_host ? (
-    <button
-      className="icon-button"
-      aria-label="Session settings"
-      onClick={openRoundSettings}
-    >
-      <Icon name="settings" />
-    </button>
-  ) : undefined;
   const nonverbal =
     view?.round_rule === "act_it" || view?.round_rule === "sound_only";
   const deckMessage =
@@ -1918,37 +1424,6 @@ export default function App() {
       <Icon name="qr" />
     </button>
   ) : undefined;
-  const hostHeaderActions = view?.is_host ? (
-    <div className="party-header-actions">
-      {handButton}
-      {settingsButton}
-      {invitationButton}
-    </div>
-  ) : undefined;
-  const roundHeaderActions = (
-    <div className="party-header-actions">
-      {handButton}
-      {view?.private_role && (view.phase !== "roles" || view.role_ready) && (
-        <button
-          className="icon-button"
-          aria-label="Check my card"
-          title="Check my card"
-          onClick={() => {
-            reviewRound.current = view.round_id;
-            setRevealed(false);
-            nav("secret");
-          }}
-        >
-          <Icon name="eye" />
-        </button>
-      )}
-      {invitationButton || (
-        <button className="icon-button" onClick={help} aria-label="How to play">
-          <Icon name="info" size={21} />
-        </button>
-      )}
-    </div>
-  );
   const connectionStatus =
     !disconnected &&
     view?.phase !== "ended" &&
@@ -1981,33 +1456,10 @@ export default function App() {
         )}
       </aside>
     ) : null;
-  // The room's verdict: a burst when the imposter is caught, a quieter slip
-  // when they escape. Shared by the reveal fallback and the top of Results.
-  const verdictCard = (verdict: RoundVerdict, enter: boolean, recap = false) => (
-    <motion.div
-      className={`verdict-card ${verdict.escaped ? "escaped" : "caught"}`}
-      initial={enter ? (verdict.escaped ? { rotateY: -70, opacity: 0, x: -18, rotate: -4 } : { rotateY: -70, opacity: 0, scale: 0.94 }) : false}
-      animate={{ rotateY: 0, opacity: 1, x: 0, rotate: 0, scale: 1 }}
-      transition={{ duration: enter ? MOTION.roleReveal : 0, ease: MOTION.easeOut }}
-    >
-      <Type className="verdict-label">The verdict</Type>
-      <div className="verdict-body">
-        <Avatar player={person(verdict.imposter_id)} large />
-        <div>
-          <h1>{verdict.tied && <>It’s a tie.<br /></>}{playerName(verdict.imposter_id)} {verdict.escaped ? "escaped." : "was caught"}</h1>
-          <p className="verdict-role">Imposter</p>
-          {verdict.tied && <p className="verdict-tie">No one was accused.</p>}
-        </div>
-      </div>
-      <Stamp tone="red" slam={enter} delay={0.45} className="verdict-stamp">
-        {verdict.escaped ? "Escaped" : recap ? "Caught" : "Guilty"}
-      </Stamp>
-    </motion.div>
-  );
   const reconnect = () => (
     <>
       <div className="center-stage reconnecting-content">
-        {v2 ? <img className="reconnect-art" alt="" src="/art/v2/kit-ring.webp"/> : <Art name="a4-reconnecting" className="reconnect-art" />}
+        <img className="reconnect-art" alt="" src="/art/v2/kit-ring.webp"/>
         <h1>Hold that thought.</h1>
         <p>
           Reconnecting to{" "}
@@ -2238,7 +1690,7 @@ export default function App() {
         <>
           <Header title="Reconnect" back={() => nav("web_join")} />
           <div className="center-stage">
-            {v2 ? <img className="reconnect-art" alt="" src="/art/v2/moustache-seat.webp"/> : <Art name="a2-connected" className="reconnect-art" />}
+            <img className="reconnect-art" alt="" src="/art/v2/moustache-seat.webp"/>
             <h1>
               {recovery ? "Check with your host." : "Your place is waiting."}
             </h1>
@@ -2287,8 +1739,8 @@ export default function App() {
       return (
         <>
           <Header title="Story of the night" back={() => nav(null, -1)} />
-          <StoryOfTheNight view={view} who={who} illustrated={v2}/>
-          {v2 && typeof navigator.share === "function" && (
+          <StoryOfTheNight view={view} who={who}/>
+          {typeof navigator.share === "function" && (
             <Button onClick={()=>void execute(async()=>{
               try {
                 await navigator.share({ title:"Story of the night", text:document.querySelector<HTMLElement>(".pc-story")?.innerText });
@@ -2304,7 +1756,7 @@ export default function App() {
       return (
         <>
           <Header title="Field guide" back={() => nav(returnPage, -1)} />
-          {v2 ? <img className="guide-art" alt="" src="/art/v2/card-back-sm.webp"/> : <Art name="a12-field-guide" className="guide-art" />}
+          <img className="guide-art" alt="" src="/art/v2/card-back-sm.webp"/>
           <h1>How to play</h1>
           <div className="field-guide">
             {(
@@ -2404,54 +1856,16 @@ export default function App() {
           )}
         </>
       );
-    if (v2 && (page === "home" || (!view && !page)))
-      return <Home host={() => nav("create")} join={() => nav("scan")} help={help} />;
     if (page === "home" || (!view && !page))
-      return (
-        <>
-          <div className="welcome">
-            <Type className="case-no">Case No. 1.3</Type>
-            <Art name="a1-welcome" className="welcome-cast" />
-            <h1 className="wordmark">IMPOSTER</h1>
-            <motion.div
-              className="welcome-float"
-              animate={
-                !reduced && visible
-                  ? { y: [0, -5, 0], rotate: [0, 0.8, 0] }
-                  : { y: 0, rotate: 0 }
-              }
-              transition={{
-                duration: !reduced && visible ? 7 : 0,
-                repeat: !reduced && visible ? Infinity : 0,
-                ease: "easeInOut",
-              }}
-            >
-              <CardBacks />
-            </motion.div>
-            <h2>Someone is bluffing.</h2>
-            <Type className="welcome-tag">One room. One secret. Trust no one.</Type>
-          </div>
-          {footer(
-            <>
-              <Button onClick={() => nav("create")}>Host party</Button>
-              <Button kind="outline" onClick={() => nav("scan")}>
-                Join party
-              </Button>
-              <Button kind="text" onClick={help}>
-                How to play
-              </Button>
-            </>,
-          )}
-        </>
-      );
+      return <Home host={() => nav("create")} join={() => nav("scan")} help={help} />;
     if (page === "create")
       return (
         <>
           <Header back={() => nav("home")} />
-          {v2 && <div className="v2-steps"><b>1 Party</b> · 2 Connect</div>}
+          <div className="v2-steps"><b>1 Party</b> · 2 Connect</div>
           <h1>Make it your party</h1>
           <p className="muted">You’ll host from this phone.</p>
-          {v2 && <img className="v2-host" src="/art/v2/moustache-seat.webp" alt=""/>}
+          <img className="v2-host" src="/art/v2/moustache-seat.webp" alt=""/>
           <form
             className="fill-form"
             onSubmit={(e) => {
@@ -2550,13 +1964,13 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("create")} />
-          {v2 && <div className="v2-steps">1 Party · <b>2 Connect</b></div>}
+          <div className="v2-steps">1 Party · <b>2 Connect</b></div>
           <h1>
             Keep the party
             <br />
             connected
           </h1>
-          {v2 ? <img className="setup-art" alt="" src="/art/v2/moustache-seat.webp"/> : <Art name="a2-connected" className="setup-art" />}
+          <img className="setup-art" alt="" src="/art/v2/moustache-seat.webp"/>
           <p className="setup-copy">
             Allow background usage so your party stays connected.
           </p>
@@ -2672,7 +2086,7 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("scan")} />
-          {v2 && <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>}
+          <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>
           <h1>Your invitation</h1>
           <p className="muted">
             Ask the host to copy their invitation and share it with you.
@@ -2714,14 +2128,14 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("scan")} />
-          {v2 && <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>}
+          <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>
           <h1>
             Same room.
             <br />
             Same Wi-Fi.
           </h1>
           <p className="muted">Connect to the host’s router before joining.</p>
-          {v2 ? <img className="setup-art" alt="" src="/art/v2/kit-seal.webp"/> : <Art name="a3-wifi" className="setup-art" />}
+          <img className="setup-art" alt="" src="/art/v2/kit-seal.webp"/>
           <div className="setting-row">
             <Icon name="wifi" size={30} />
             <div>
@@ -2782,7 +2196,7 @@ export default function App() {
       return (
         <>
           <Header back={() => nav(webGuest ? "web_join" : "wifi")} />
-          {v2 && !webGuest && <div className="v2-steps">1 Scan · 2 Wi-Fi · <b>3 You</b></div>}
+          {!webGuest && <div className="v2-steps">1 Scan · 2 Wi-Fi · <b>3 You</b></div>}
           <div className="reach-status">
             <span className="success-disc">
               <Icon name="check" />
@@ -2794,20 +2208,8 @@ export default function App() {
               </p>
             </div>
           </div>
-          {v2 ? <>
-            <h1>Pick your look</h1>
+          <h1>Pick your look</h1>
             <LookPicker selected={selectedLook} choose={setLook}/>
-          </> : <>
-          <h1>
-            What should
-            <br />
-            we call you?
-          </h1>
-          <BookingPhoto
-            initials={initials(name || "?")}
-            label={`${(name.trim() || "?").toUpperCase()} · ${(details?.name || "").toUpperCase()}`}
-          />
-          </>}
           <form
             className="fill-form"
             onSubmit={(e) => {
@@ -2818,7 +2220,7 @@ export default function App() {
                   const s = await api<SessionData>("join", { invitation, player });
                   preferences.setItem("imposter.name", player);
                   // Joining succeeded. A race for a look must never trigger a second join.
-                  if (v2 && selectedLook && s.view.phase === "lobby" && !s.view.players.some(p => !p.left && p.look === selectedLook)) {
+                  if (selectedLook && s.view.phase === "lobby" && !s.view.players.some(p => !p.left && p.look === selectedLook)) {
                     try {
                       s.view = await api<View>("action", {
                         session_id: s.session_id,
@@ -2859,88 +2261,6 @@ export default function App() {
               </Button>,
             )}
           </form>
-        </>
-      );
-    if (page === "session_setup" && view?.is_host && view.phase === "lobby")
-      return (
-        <>
-          <Header
-            title="Session setup"
-            back={() => nav(null, -1)}
-            notice={connectionStatus}
-          />
-          <h1>Pick a finish line.</h1>
-          <p className="muted">First to the target ends this session.</p>
-          <div className="session-emblem" aria-hidden="true">
-            <Icon name="crown" size={46} />
-            <Icon name="eye" size={88} />
-          </div>
-          <h2>Target score</h2>
-          <div
-            className="target-options"
-            role="group"
-            aria-label="Session target score"
-          >
-            {[10, 15, 20, 25, 30].map((target) => (
-              <motion.button
-                key={target}
-                className={targetScore === target ? "selected" : ""}
-                aria-pressed={targetScore === target}
-                aria-label={`${target} points`}
-                whileTap={reduced ? undefined : { scale: 0.975 }}
-                transition={MOTION.press}
-                disabled={busy || view.score_session.started}
-                onClick={() => setTargetScore(target)}
-              >
-                {target}
-                {targetScore === target && (
-                  <SelectionCheck>
-                    <CheckStroke size={20} />
-                  </SelectionCheck>
-                )}
-              </motion.button>
-            ))}
-          </div>
-          <p className="muted center compact">points</p>
-          <div className="session-rules">
-            <p>
-              <Icon name="trophy" /> Fresh scores every session.
-            </p>
-            <p>
-              <Icon name="eye" /> Optional bets use your own points.
-            </p>
-          </div>
-          <p className="center">
-            {activePlayers.filter((p) => p.connected).length} player
-            {activePlayers.filter((p) => p.connected).length === 1
-              ? ""
-              : "s"}{" "}
-            connected
-          </p>
-          <div className="session-avatars" aria-hidden="true">
-            {activePlayers.map((p) => (
-              <Avatar key={p.id} player={p} mine={p.id === view.host_id} />
-            ))}
-          </div>
-          {footer(
-            <>
-              <Button
-                disabled={busy || view.score_session.started}
-                onClick={() =>
-                  execute(async () => {
-                    await act("session_target", targetScore, view.round_id);
-                    nav(null, -1);
-                  })
-                }
-              >
-                Save target
-              </Button>
-              <p className="muted center compact">
-                Session {view.score_session.number} · Locks when the first round
-                starts.
-              </p>
-            </>,
-          )}
         </>
       );
     if (page === "topics" && view)
@@ -3049,61 +2369,7 @@ export default function App() {
       );
     if (!view) return null;
     if (disconnected) return reconnect();
-    if (showPauseScreen && !reviewingCard && !(v2 && V2_PHASES.has(view.phase)))
-      return (
-        <>
-          <Header
-            title={`Round ${view.round_id} · Paused`}
-            right={
-              view.is_host ? (
-                <div className="party-header-actions">
-                  {settingsButton}
-                  {roundHeaderActions}
-                </div>
-              ) : (
-                roundHeaderActions
-              )
-            }
-          />
-          <div className="center-stage">
-            <Art
-              name={view.pause_reason?.includes("disconnect") ? "a4-reconnecting" : "a2-connected"}
-              className="reconnect-art"
-            />
-            <h1>A little pause.</h1>
-            <p className="muted">{view.pause_reason}</p>
-            <p>Your guesses and roles stay private.</p>
-            {view.is_host && (
-              <p className="muted compact">
-                Returning players can scan the QR to reconnect with their
-                original role and score.
-              </p>
-            )}
-          </div>
-          {footer(
-            view.is_host ? (
-              <>
-                <Button
-                  disabled={
-                    busy ||
-                    view.pause_reason?.startsWith("A player left.") ||
-                    activePlayers.some((p) => !p.connected)
-                  }
-                  onClick={() => send("resume")}
-                >
-                  Resume round
-                </Button>
-                <Button kind="outline" onClick={askAbandon}>
-                  Skip round
-                </Button>
-              </>
-            ) : (
-              <p className="muted center">Waiting for the host.</p>
-            ),
-          )}
-        </>
-      );
-    if (v2 && !reviewingCard && V2_PHASES.has(view.phase)) {
+    if (!reviewingCard && V2_PHASES.has(view.phase)) {
       const ctx: V2Ctx = {
         view,
         players: activePlayers,
@@ -3208,1462 +2474,112 @@ export default function App() {
       };
       return <V2Game ctx={ctx} />;
     }
-    if (view.phase === "rule_reveal" && view.round_rule) {
-      return (
-        <>
-          <Header
-            title={`Round ${view.round_id} · Round rule`}
-            back={view.is_host ? askAbandon : askLeave}
-            notice={connectionStatus}
-            right={hostHeaderActions}
-          />
-          <RuleReveal rule={view.round_rule} reveal={view.reveal} />
-        </>
-      );
-    }
-    if (
-      ["topic_voting", "topic_results", "topic_chosen"].includes(view.phase) &&
-      view.topic_vote
-    )
-      return (
-        <TopicVoting
-          key={`${view.id}-${view.round_id}`}
-          view={view}
-          busy={busy}
-          send={send}
-          leave={view.is_host ? askAbandon : askLeave}
-          notice={connectionStatus}
-          settings={settingsButton}
-          invitation={
-            activePlayers.some((p) => !p.connected)
-              ? invitationButton
-              : undefined
-          }
-          remove={confirmRemovePlayer}
-        />
-      );
-    if (view.phase === "lobby")
+    if (reviewingCard)
       return (
         <>
           <Header
             notice={connectionStatus}
-            right={
-              <div className="party-header-actions">
-                {settingsButton}
-                <button
-                  className="icon-button"
-                  onClick={askLeave}
-                  aria-label={view.is_host ? "End party" : "Leave party"}
-                >
-                  <Icon name="logout" />
-                </button>
-              </div>
-            }
-          />
-          <div className="lobby-heading">
-            <div>
-              <Type>
-                Case ·{" "}
-                {view.is_host
-                  ? `Cast of ${activePlayers.length}`
-                  : "The suspects"}
-              </Type>
-              <h1>{view.name}</h1>
-              <p className="network-line">
-                <Icon name="wifi" size={18} />
-                {view.is_host ? (
-                  <>Hosting · {view.wifi}</>
-                ) : (
-                  <>
-                    {view.wifi}
-                    <span>·</span>
-                    <strong className="lime">Connected</strong>
-                  </>
-                )}
-              </p>
-              {view.is_host && (
-                <p className="compact">
-                  {activePlayers.length} player
-                  {activePlayers.length === 1 ? "" : "s"} ·{" "}
-                  {/* Gamblers count as one role, when the size deals any. */}
-                  {specials(activePlayers.length).length +
-                    Number(activePlayers.length >= 3 && activePlayers.length > specials(activePlayers.length).length)}{" "}
-                  roles
-                </p>
-              )}
-            </div>
-            {view.is_host && qr && (
-              <button
-                className="lobby-invitation inline-link"
-                aria-label="Show invitation QR code"
-                onClick={() => setShowQr(true)}
-              >
-                <Icon name="qr" size={21} />
-                Show invitation
-              </button>
-            )}
-          </div>
-          <button
-            className="session-target-summary"
-            disabled={busy || !view.is_host || view.score_session.started}
-            onClick={() => {
-              setTargetScore(view.score_session.target);
-              nav("session_setup");
-            }}
-          >
-            <Icon name="trophy" size={22} />
-            <span>
-              Session {view.score_session.number} · First to{" "}
-              {view.score_session.target}
-            </span>
-            {view.is_host && !view.score_session.started && (
-              <Icon name="edit" size={20} />
-            )}
-          </button>
-
-          {playersList()}
-          {activePlayers.length >= 3 && <CastLineup players={activePlayers.length} />}
-          {activePlayers.length < 3 && (
-            <p className="muted compact lobby-tip">
-              Invite {3 - activePlayers.length} more player
-              {3 - activePlayers.length === 1 ? "" : "s"} to start.
-            </p>
-          )}
-          {!view.is_host && (
-            <button
-              className="topics-summary"
-              disabled={!view.is_host}
-              onClick={() => {
-                setSelectedTopics(view.topics);
-                nav("topics");
-              }}
-            >
-              <Icon name="tag" />
-              <span>
-                <strong>Topic voting</strong>
-                <small>
-                  {view.topics.length} topics available · Everyone votes before
-                  each round
-                </small>
-              </span>
-              {view.is_host && <Icon name="chevron" size={20} />}
-            </button>
-          )}
-          {footer(
-            view.is_host ? (
-              <>
-                <Button
-                  kind="outline"
-                  onClick={() => {
-                    setSelectedTopics(view.topics);
-                    nav("topics");
-                  }}
-                >
-                  {view.deck_status?.reason
-                    ? "Enable more topics"
-                    : "Topic settings"}
-                </Button>
-                {kickoffToggle}
-                <PowerCardsSwitch view={view} send={send} busy={busy} />
-                {view.deck_status?.reason ? (
-                  <>
-                    <p className="muted center" role="status">
-                      {deckMessage}
-                    </p>
-                    <Button onClick={openRoundSettings}>
-                      Word deck settings
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    disabled={
-                      busy ||
-                      activePlayers.length < 3 ||
-                      activePlayers.some((p) => !p.ready || !p.connected)
-                    }
-                    onClick={() => send("start")}
-                  >
-                    Start round
-                  </Button>
-                )}
-                {view.random_rules && !view.deck_status?.reason && (
-                  <p className="center muted compact">
-                    The rule comes before topic voting.
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                <Button
-                  disabled={busy}
-                  kind={me?.ready ? "outline" : "primary"}
-                  onClick={() => send("ready", !me?.ready)}
-                >
-                  {me?.ready ? (
-                    <>
-                      <Icon name="check" />
-                      You’re ready
-                    </>
-                  ) : (
-                    "I’m ready"
-                  )}
-                </Button>
-                <p className="muted center compact">
-                  Waiting for {playerName(view.host_id)} to start.
-                </p>
-              </>
-            ),
-          )}
-        </>
-      );
-    // A drawer still reading their card stays on it while the table moves on
-    // to roles; they follow when they tap Continue.
-    const drawPending =
-      !!view.cards?.active &&
-      view.phase === "roles" &&
-      !!view.cards.draw &&
-      view.cards.mine.hand.some((h) => h.new) &&
-      !view.cards.draw.ready.includes(view.my_id);
-    if ((view.phase === "draw" || drawPending) && view.cards)
-      return (
-        <>
-          <Header
-            notice={connectionStatus}
-            back={askLeave}
-            title={`Round ${view.round_id} · Draw`}
-            right={view.is_host ? hostHeaderActions : roundHeaderActions}
-          />
-          <DrawScreen view={view} send={send} busy={busy} who={who} />
-        </>
-      );
-    if (view.phase === "last_word")
-      return (
-        <>
-          <Header notice={connectionStatus} back={askLeave} title={`Round ${view.round_id} · Results`} />
-          <LastWordScreen view={view} send={send} busy={busy} who={who} />
-        </>
-      );
-    if (view.phase === "roles" || reviewingCard)
-      return (
-        <>
-          <Header
-            notice={connectionStatus}
-            back={reviewingCard ? () => nav(null, -1) : askLeave}
+            back={() => nav(null, -1)}
             title={`Round ${view.round_id}${revealed ? ` · ${me?.name}` : ""}`}
-            right={
-              reviewingCard
-                ? invitationButton
-                : view.is_host && !view.role_ready
-                  ? hostHeaderActions
-                  : roundHeaderActions
-            }
+            right={invitationButton}
           />
-          {!reviewingCard && view.role_ready && <PlayableNudge view={view} onOpen={() => setHandOpen(true)} />}
           {nonverbal && view.round_rule && (
             <RuleIndicator rule={view.round_rule} />
           )}
-          {!reviewingCard && !revealed && !view.role_ready && view.topic_vote?.selected_topic && (
-            <div className="dealt-topic center">
-              <strong>{view.round_rule && ROUND_RULES[view.round_rule].name} · {view.catalog.find((topic) => topic.id === view.topic_vote?.selected_topic)?.name}</strong>
-              {view.topic_vote.leaders.length > 1 && <p className="muted compact">Picked from a tie</p>}
-              {view.topic_vote.counts && <details>
-                <summary>View topic votes</summary>
-                <ul>{Object.entries(view.topic_vote.counts).sort((a, b) => b[1] - a[1]).map(([id, count]) => (
-                  <li key={id}>{view.catalog.find((topic) => topic.id === id)?.name} · {count}</li>
-                ))}</ul>
-              </details>}
-            </div>
-          )}
-          {view.role_ready && !reviewingCard ? (
-            <>
-              <div className="center-stage">
-                <div className="sealed-back">
-                  <CardBacks count={1} />
-                  <Stamp tone="lime" slam delay={0.2}>Sealed</Stamp>
-                </div>
-                <h1>Your secret is safe.</h1>
-                <p className="muted">
-                  {view.ready_count} of {activePlayers.length} players ready
-                </p>
-                <ProgressDots
-                  count={activePlayers.length}
-                  filled={view.ready_count}
-                />
-                <WaitingOn names={activePlayers.filter((p) => view.role_ready_ids && !view.role_ready_ids.includes(p.id)).map((p) => p.name)} />
-              </div>
-              {footer(
-                <p className="muted center">
-                  Waiting for everyone to check their role.
-                </p>,
-              )}
-            </>
-          ) : revealed && view.private_role?.role && !reviewingCard && roleSeen !== view.round_id ? (
-            // Full Cast: the role lands first, so players can plan their act
-            // before the word or hint.
-            <>
-              <RoleStage role={view.private_role.role} players={activePlayers.length} />
-              {footer(
-                <Button onClick={() => setRoleSeen(view.round_id)}>
-                  {view.private_role.imposter
-                    ? "See my hint"
-                    : view.private_role.role === "decoy" && !baitDecoy(activePlayers.length)
-                      ? "See my decoy word"
-                      : "See my word"}
-                </Button>,
-              )}
-            </>
-          ) : (
-            <>
-              <div className={`role-heading ${revealed ? "revealed" : ""}`}>
-                {revealed && view.private_role?.role ? (
-                  <RoleBadge role={view.private_role.role} />
-                ) : revealed && view.private_role?.imposter && (
-                  <span className="role-badge">IMPOSTER</span>
-                )}
-                <h1 className={`role-title ${revealed && view.private_role?.role ? "cast-title" : ""}`}>
-                  {revealed
-                    ? view.private_role?.role
-                      ? CAST[view.private_role.role].title
-                      : view.private_role?.imposter
-                        ? "You are the imposter"
-                        : "You are a civilian"
-                    : "For your eyes only."}
-                </h1>
-              </div>
-              <motion.div
-                className={`role-flip ${view.private_role?.imposter ? "is-imposter" : ""}`}
-                // After the role screen the card still flips in, rather than appearing turned.
-                initial={view.private_role?.role ? { rotateY: 0 } : false}
-                animate={{ rotateY: revealed ? 180 : 0 }}
-                transition={{
-                  duration: reduced ? 0 : MOTION.roleReveal,
-                  ease: MOTION.easeOut,
-                }}
-              >
-                <div className="role-front">
-                  <CardBacks count={1} />
-                  <Stamp className="role-front-stamp">Top secret</Stamp>
-                </div>
-                <div className="role-back" aria-hidden={!revealed}>
-                  {revealed && view.private_role && (
-                    <Stamp className="role-back-stamp">
-                      {view.private_role.imposter ? "Forged" : "Eyes only"}
-                    </Stamp>
-                  )}
-                  {revealed && view.private_role && (
-                    !view.private_role.imposter && view.private_role.definition ? (
-                      <RoleMeaning
-                        key={view.round_id}
-                        word={view.private_role.clue}
-                        definition={view.private_role.definition}
-                        label={view.private_role.role === "decoy" && !baitDecoy(activePlayers.length) ? "Your decoy word" : undefined}
-                      />
-                    ) : (
-                      <RoleClue
-                        clue={view.private_role.clue}
-                        imposter={view.private_role.imposter}
-                      />
-                    )
-                  )}
-                </div>
-              </motion.div>
-              {revealed && view.private_role?.role && (
-                <RoleIntel
-                  role={view.private_role.role}
-                  name={playerName}
-                  players={activePlayers.length}
-                  imposterId={view.private_role.imposter_id ?? undefined}
-                  clearedId={view.private_role.cleared_id ?? undefined}
-                />
-              )}
-              <p className="muted center role-reminder">
-                {revealed && view.private_role?.role
-                  ? castCopy(view.private_role.role, activePlayers.length).reminder
-                  : revealed
-                  ? view.private_role?.imposter
-                    ? "Blend in. Keep them guessing."
-                    : "Give a clue. Don’t say the word."
-                  : "Keep your screen private."}
-              </p>
-              {footer(
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    if (!revealed) {
-                      if (!document.hidden) {
-                        document.documentElement.removeAttribute(
-                          "data-private-concealed",
-                        );
-                        revealRound.current = view.round_id;
-                        setRevealed(true);
-                      }
-                    } else if (reviewingCard) {
-                      nav(null, -1);
-                    } else {
-                      void execute(async () => {
-                        setRevealed(false);
-                        if (!current.current?.paused) await act("role_ready");
-                      });
-                    }
-                  }}
-                >
-                  {revealed
-                    ? reviewingCard
-                      ? "Hide & return"
-                      : view.paused
-                        ? "Hide my role"
-                        : "Hide & ready"
-                    : "Reveal my role"}
-                </Button>,
-              )}
-            </>
-          )}
-        </>
-      );
-    if (view.phase === "discussion")
-      return (
-        <>
-          <Header
-            notice={connectionStatus}
-            back={askLeave}
-            title={`Round ${view.round_id} · Turn ${view.clue_turn || 1}`}
-            right={roundHeaderActions}
-          />
-          <PlayableNudge view={view} onOpen={() => setHandOpen(true)} />
-          <PlaysStrip view={view} who={who} />
-          <div className="clue-discussion-heading">
-            <h1>
-              Who sounds
-              <br />
-              suspicious?
+          <div className={`role-heading ${revealed ? "revealed" : ""}`}>
+            {revealed && view.private_role?.role ? (
+              <RoleBadge role={view.private_role.role} />
+            ) : revealed && view.private_role?.imposter && (
+              <span className="role-badge">IMPOSTER</span>
+            )}
+            <h1 className={`role-title ${revealed && view.private_role?.role ? "cast-title" : ""}`}>
+              {revealed
+                ? view.private_role?.role
+                  ? CAST[view.private_role.role].title
+                  : view.private_role?.imposter
+                    ? "You are the imposter"
+                    : "You are a civilian"
+                : "For your eyes only."}
             </h1>
-            <Cards className="discussion-art" />
           </div>
-          {nonverbal && view.round_rule ? (
-            <div className="clue-rule">
-              <h2 className="lime">{ROUND_RULES[view.round_rule].name}</h2>
-              <p className="muted">
-                {view.round_rule === "sound_only"
-                  ? "Sounds for clues. Talking for discussion."
-                  : "Silent actions for clues. Talking for discussion."}
-              </p>
-            </div>
-          ) : (
-            <p className="muted">Need more clues? Keep talking.</p>
-          )}
-          {view.round_rule && ["two_truths", "if_it_could_talk", "sell_it"].includes(view.round_rule) && (
-            <div className="spoken-rule-reminder">
-              <Icon name="chat" />
-              <div>
-                <strong>{ROUND_RULES[view.round_rule].name}</strong>
-                <p>{ROUND_RULES[view.round_rule].instruction}</p>
-                {view.round_rule === "sell_it" && <p className="muted">{ROUND_RULES.sell_it.detail}</p>}
-              </div>
-            </div>
-          )}
-          <div className="clue-board-heading">
-            <h2>{view.speaking_order ? "Speaking order" : "Clues by turn"}</h2>
-            <p className="muted compact">
-              {nonverbal
-                ? "Marking a turn is optional."
-                : "Clues optional · clear next round."}
-            </p>
-          </div>
-          <PublicNotes view={view} who={who} />
-          {playersList(true)}
-          {footer(
-            view.is_host ? (
-              <>
-                <Button
-                  kind="outline"
-                  disabled={busy || view.paused}
-                  onClick={() => send("next_clue_turn", view.clue_turn)}
-                >
-                  Another clue turn
-                </Button>
-                {confirmOpenVote && !!view.cards?.owed.length && (
-                  <p className="muted center compact" role="status">
-                    {view.cards.owed.map(playerName).join(", ")} still owes a clue.
-                  </p>
-                )}
-                {!!view.vote_ready?.waiting_ids.length && (
-                  <WaitingOn label="Not ready to vote:" names={view.vote_ready.waiting_ids.map(playerName)} />
-                )}
-                <Button
-                  disabled={busy || view.paused || !!view.vote_ready?.waiting_ids.length}
-                  onClick={() => {
-                    // Put on the Spot: an owed clue asks the host once.
-                    if (view.cards?.owed.length && !confirmOpenVote) {
-                      setConfirmOpenVote(true);
-                      return;
-                    }
-                    send("open_vote", view.cards?.owed.length ? { confirm: true } : null);
-                  }}
-                >
-                  {view.vote_ready?.waiting_ids.length
-                    ? "Waiting for everyone"
-                    : confirmOpenVote && view.cards?.owed.length ? "Open voting anyway" : "Open voting"}
-                </Button>
-                <div className="round-secondary-actions">
-                  <Button
-                    kind="text"
-                    disabled={busy || view.paused}
-                    onClick={() => send("pause")}
-                  >
-                    Pause round
-                  </Button>
-                  <Button kind="text" onClick={openRoundSettings}>
-                    Session settings
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                {!!view.vote_ready?.waiting_ids.length && (
-                  <WaitingOn label="Not ready to vote:" names={view.vote_ready.waiting_ids.filter((id) => id !== view.my_id).map(playerName)} />
-                )}
-                <Button
-                  kind={view.vote_ready?.mine ? "outline" : undefined}
-                  disabled={busy || view.paused}
-                  onClick={() => send("vote_ready", !view.vote_ready?.mine)}
-                >
-                  {view.vote_ready?.mine ? "Ready ✓ · Tap to undo" : "Ready to vote"}
-                </Button>
-                <p className="muted center compact">
-                  {view.vote_ready?.mine
-                    ? `${playerName(view.host_id)} opens voting once everyone is ready.`
-                    : "Done reading your cards? Tap when you’re ready."}
-                </p>
-              </>
-            ),
-          )}
-        </>
-      );
-    if (view.phase === "voting") {
-      const choices = activePlayers.filter((p) => p.id !== view.my_id);
-      const castRole = view.private_role?.role;
-      // The imposter's dummy accusation is their accomplice pick, where the
-      // size deals an accomplice at all.
-      const crewBallot = castRole === "imposter" && !baitDecoy(activePlayers.length);
-      const detective = castRole === "detective";
-      const cleared = detective ? view.private_role?.cleared_id ?? null : null;
-      const myPicks = view.betting.my_picks;
-      const topPayout = view.betting.top_payout ?? 3;
-      const stakeLabel = (stake: number) =>
-        stake === 0 ? "No bet" : topPayout > 3 ? (stake === 3 ? `+${topPayout}/−3` : `±${stake}`) : String(stake);
-      const betTitle = castRole ? CAST[castRole].bet : view.private_role?.imposter ? "Bet on your escape" : "Confidence bet";
-      const win = (stake: number) => (stake === 3 ? topPayout : stake);
-      const ready = crewBallot
-        ? !!accomplicePick && !!decoyPick
-        : detective
-          ? !!vote && !!accomplicePick
-          : !!vote;
-      const heading = crewBallot ? "Find your crew" : castRole === "accomplice" ? "Who takes the fall?" : "Who is the imposter?";
-      return (
-        <>
-          <Header
-            back={askLeave}
-            title={`Round ${view.round_id} · Vote`}
-            right={
-              view.is_host ? (
-                <div className="party-header-actions">
-                  {settingsButton}
-                  {roundHeaderActions}
-                </div>
-              ) : (
-                roundHeaderActions
-              )
-            }
-            notice={connectionStatus}
-          />
-          <PlaysStrip view={view} who={who} />
-          {view.my_vote ? (
-            <>
-              <div className="center-stage locked">
-                <Type className="evidence-label">Evidence submitted</Type>
-                <LockedVoteArt />
-                <h1>Your vote is locked</h1>
-                {crewBallot && myPicks ? (
-                  <dl className="locked-picks">
-                    <div><dt><Icon name="people" size={18} />Accomplice</dt><dd>{playerName(myPicks.accomplice)}</dd></div>
-                    <div><dt><Icon name="shuffle" size={18} />Decoy</dt><dd>{playerName(myPicks.decoy)}</dd></div>
-                  </dl>
-                ) : detective && myPicks?.accomplice ? (
-                  <dl className="locked-picks">
-                    <div><dt><Icon name="eye" size={18} />Imposter</dt><dd>{playerName(view.my_vote)}</dd></div>
-                    <div><dt><Icon name="people" size={18} />Accomplice</dt><dd>{playerName(myPicks.accomplice)}</dd></div>
-                  </dl>
-                ) : (
-                  <p>
-                    You voted for{" "}
-                    <b className="terra">{playerName(view.my_vote)}</b>.
-                  </p>
-                )}
-                <p className="muted vote-progress">
-                  {view.vote_count} of {activePlayers.length} votes received.
-                </p>
-                {view.betting.my_stake !== null && (
-                  <p className="muted compact">
-                    {betTitle}:{" "}
-                    {view.betting.my_stake ? stakeLabel(view.betting.my_stake) : "No bet"}
-                  </p>
-                )}
-                <ProgressDots
-                  count={activePlayers.length}
-                  filled={view.vote_count}
-                  linked
-                />
-                <WaitingOn names={activePlayers.filter((p) => view.voted_ids && !view.voted_ids.includes(p.id)).map((p) => p.name)} />
-                {/* Cold Feet sits in view, not below the fold under the envelope. */}
-                <ColdFeet view={view} send={send} busy={busy} />
-              </div>
-              <PublicNotes view={view} who={who} />
-
-              {!!view.clues?.length && (
-                <div className="locked-clue-board">
-                  <h2>Clues this round</h2>
-                  {activePlayers
-                    .filter((p) =>
-                      view.clues?.some((c) => c.player_id === p.id),
-                    )
-                    .map((p) => (
-                      <div key={p.id}>
-                        <strong>{p.name}</strong>
-                        {clueHistory(p.id)}
-                      </div>
-                    ))}
-                </div>
-              )}
-              {footer(
-                <>
-                  <p className="center locked-wait">
-                    Waiting for everyone
-                    <br />
-                    to finish voting…
-                  </p>
-                  <Button disabled className="waiting-button">
-                    Waiting for everyone
-                  </Button>
-                </>,
-              )}
-            </>
-          ) : (
-            <>
-              {castRole && <BallotRole role={castRole} players={activePlayers.length} />}
-              <h1>{heading}</h1>
-              {castRole === "accomplice" && (
-                <div className="vote-tip">
-                  <b>Your vote counts like anyone’s.</b>
-                  <p>If the imposter and someone else look neck and neck, your vote on the other player can tip it so the imposter escapes.</p>
-                  <p>Careful: an odd vote can give you away.</p>
-                </div>
-              )}
-              {/* With a role, the dossier strip above says how your vote works. */}
-              {!castRole && (
-                <p className="muted">
-                  {view.private_role?.imposter
-                    ? "Your vote is a dummy vote. It won’t count toward the tally."
-                    : "Your vote stays private."}
-                </p>
-              )}
-              {!!view.clues?.length && (
-                <p className="muted compact clue-readonly">
-                  Clues from all turns · read-only
-                </p>
-              )}
-              {crewBallot ? (
-                <div className="crew-ballot">
-                  <PickChips
-                    icon="people"
-                    title="Your accomplice?"
-                    players={choices}
-                    value={accomplicePick}
-                    exclude={[decoyPick]}
-                    disabled={busy}
-                    onPick={setAccomplicePick}
-                  />
-                  <PickChips
-                    icon="shuffle"
-                    title="The decoy?"
-                    players={choices}
-                    value={decoyPick}
-                    exclude={[accomplicePick]}
-                    disabled={busy}
-                    onPick={setDecoyPick}
-                  />
-                </div>
-              ) : (
-              <div className="ballot-list lineup">
-                {choices.map((p) => (
-                  <motion.button
-                    whileTap={
-                      p.id === view.my_id || p.id === cleared || reduced
-                        ? undefined
-                        : { scale: 0.985 }
-                    }
-                    transition={MOTION.press}
-                    className={`ballot-row ${vote === p.id ? "selected" : ""}`}
-                    disabled={busy || p.id === view.my_id || p.id === cleared}
-                    key={p.id}
-                    onClick={() => {
-                      setVote(p.id);
-                      if (accomplicePick === p.id && detective) setAccomplicePick(null);
-                    }}
-                    aria-pressed={vote === p.id}
-                  >
-                    <Avatar player={p} mine={p.id === view.host_id} />
-                    <span className="ballot-player">
-                      <strong>
-                        {p.name}
-                        {p.id === view.my_id ? " · You" : ""}
-                        {p.id === cleared && <span className="cleared-tag">Cleared</span>}
-                        {!p.connected && (
-                          <span className="player-connection-label">
-                            Disconnected
-                          </span>
-                        )}
-                      </strong>
-                      {clueHistory(p.id)}
-                    </span>
-                    <span className="radio-mark">
-                      {vote === p.id && (
-                        <SelectionCheck>
-                          <CheckStroke size={18} />
-                        </SelectionCheck>
-                      )}
-                    </span>
-                  </motion.button>
-                ))}
-              </div>
-              )}
-              {detective && (
-                <PickChips
-                  icon="people"
-                  title="Who’s the accomplice?"
-                  players={choices}
-                  value={accomplicePick}
-                  exclude={[vote, cleared]}
-                  disabled={busy}
-                  onPick={setAccomplicePick}
-                />
-              )}
-              {view.betting.eligible && (
-                <section
-                  className="confidence-bet"
-                  aria-labelledby="bet-heading"
-                >
-                  <div className="bet-heading">
-                    <h2 id="bet-heading">{betTitle}</h2>
-                    <span className="muted">Optional</span>
-                  </div>
-                  <p className="muted compact">
-                    Your balance: {me?.points ?? 0} point{me?.points === 1 ? "" : "s"}
-                  </p>
-                  <div
-                    className={`bet-options ${topPayout > 3 ? "gambler" : ""}`}
-                    role="group"
-                    aria-label={betTitle}
-                  >
-                    {[0, 1, 2, 3].map((stake) => (
-                      <motion.button
-                        key={stake}
-                        className={bet === stake ? "selected" : ""}
-                        aria-pressed={bet === stake}
-                        aria-label={
-                          stake === 0
-                            ? "No bet"
-                            : `Bet ${stake} point${stake === 1 ? "" : "s"} to win ${win(stake)}`
-                        }
-                        aria-describedby="bet-outcome"
-                        disabled={
-                          busy || view.paused || stake > view.betting.max_stake
-                        }
-                        onClick={() => {
-                          playSound("chip");
-                          setBet(stake);
-                        }}
-                        whileTap={reduced ? undefined : { scale: 0.975 }}
-                        transition={MOTION.press}
-                      >
-                        {stakeLabel(stake)}
-                        {stake > view.betting.max_stake && (
-                          <Icon name="lock" size={14} />
-                        )}
-                      </motion.button>
-                    ))}
-                  </div>
-                  <p
-                    id="bet-outcome"
-                    className="muted compact"
-                    aria-live="polite"
-                  >
-                    {castRole
-                      ? bet > 0
-                        ? `Win +${win(bet)} · Lose −${bet}`
-                        : "No points at risk."
-                      : view.private_role?.imposter
-                        ? "Escape to win your bet. Get caught and lose it."
-                        : bet > 0
-                          ? `Correct: +${bet} · Wrong: −${bet}. A correct vote also earns +1.`
-                          : "No points at risk. A correct vote earns +1."}
-                  </p>
-                  {view.betting.max_stake === 0 && (
-                    <p className="muted compact">
-                      Earn points before placing a bet.
-                    </p>
-                  )}
-                </section>
-              )}
-              {footer(
-                <>
-                  <BallotCardSlot
-                    view={view}
-                    value={ballotCard}
-                    onChange={setBallotCard}
-                    accused={crewBallot ? accomplicePick : vote}
-                    stake={view.betting.eligible ? bet : 0}
-                    who={who}
-                  />
-                  <Button
-                    disabled={busy || view.paused || !ready || !ballotCardReady(ballotCard)}
-                    onClick={() =>
-                      execute(async () => {
-                        await act(
-                          "vote",
-                          {
-                            player_id: crewBallot ? accomplicePick : vote,
-                            stake: view.betting.eligible ? bet : 0,
-                            ...(crewBallot && { accomplice_id: accomplicePick, decoy_id: decoyPick }),
-                            ...(detective && { accomplice_id: accomplicePick }),
-                            // A power card rides with the vote.
-                            ...(ballotCard && { card: ballotCard }),
-                          },
-                          view.round_id,
-                        );
-                        playSound("seal");
-                      })
-                    }
-                  >
-                    {bet > 0 && view.betting.eligible
-                      ? `Lock vote · Bet ${bet}`
-                      : "Confirm vote"}
-                  </Button>
-                </>,
-              )}
-            </>
-          )}
-        </>
-      );
-    }
-    if (view.phase === "result_reveal") {
-      const verdict = view.verdict;
-      const mine = verdict?.my_outcome;
-      const roundDelta = verdict?.my_round_delta ?? verdict?.my_delta;
-      // Rejoining near the end of a beat shows it at rest rather than replaying.
-      const enter = !reduced && visible && (view.reveal?.remaining_ms ?? 0) >= 450;
-      return (
-        <>
-          <Header title={`Round ${view.round_id} · Results`} back={askLeave} />
-          {verdict && mine ? (
-            // Everyone looks at their own result first; the room's opens later.
-            <div className="personal-stage center-stage" aria-live="polite">
-              <motion.div
-                className={`outcome-art ${goodOutcome(mine) ? "win" : ""}`}
-                initial={enter ? { scale: 0.8, opacity: 0 } : false}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={MOTION.select}
-              >
-                <Art name={`a8-${mine}`} />
-                <Stamp tone={goodOutcome(mine) ? "lime" : "red"} slam={enter} delay={0.35}>
-                  {OUTCOME_STAMP[mine]}
-                </Stamp>
-              </motion.div>
-              <motion.h1
-                initial={enter ? { opacity: 0, y: 12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.32, ease: MOTION.easeOut, delay: enter ? 0.12 : 0 }}
-              >
-                {outcomeHeadline(mine, verdict.my_role, baitDecoy(activePlayers.length))}
-              </motion.h1>
-              {roundDelta != null && (
-                <div className={`round-points ${roundDelta > 0 ? "lime" : "terra"}`}>
-                  <ScoreValue value={roundDelta} from={enter ? 0 : roundDelta} signed delay={enter ? 0.3 : 0} />{" "}
-                  {Math.abs(roundDelta) === 1 ? "point" : "points"}
-                </div>
-              )}
-            </div>
-          ) : verdict ? (
-            <div className="verdict-stage center-stage" aria-live="polite">
-              {verdictCard(verdict, enter)}
-            </div>
-          ) : (
-            <div className="result-suspense center-stage is-waiting" aria-live="polite">
-              <h1>The votes are in.</h1>
-              <LockedVoteArt />
-              <p className="muted">{view.vote_count} of {view.vote_count} votes locked</p>
-              <ProgressDots count={view.vote_count} filled={view.vote_count} linked />
-            </div>
-          )}
-        </>
-      );
-    }
-    if (view.phase === "results" && view.result) {
-      const r = view.result;
-      const score = r.score;
-      const win = score.base > 0;
-      const cast = r.cast;
-      const myRole = cast?.my_role ?? null;
-      const ownResult = r.outcomes.find((o) => o.player_id === view.my_id);
-      const mine = ownResult?.outcome ?? null;
-      const recap = ownResult?.score_recap;
-      // Role extras that actually paid this round; a caught imposter gains nothing.
-      const bonusRows: [string, boolean][] = !cast || score.voided
-        ? []
-        : myRole === "imposter"
-          ? [["Found your accomplice", r.escaped && cast.pair_bonus], ["Spotted the decoy", r.escaped && cast.decoy_caught]]
-          : myRole === "accomplice"
-            ? [["Your imposter found you", cast.pair_bonus]]
-            : myRole === "detective"
-              ? [["Spotted the accomplice", cast.accomplice_caught]]
-              : myRole === "decoy"
-                ? cast.bait_decoy
-                  ? [["They came for you", cast.decoy_voted]]
-                  : [["Imposter caught", !r.escaped]]
-                : [];
-      const before = recap?.before ?? score.before;
-      const net = score.after - before;
-      const betLabel = myRole ? CAST[myRole].bet : r.was_imposter ? "Escape bet" : "Confidence bet";
-      const showRoom = roomSeen === view.round_id || !mine;
-      if (!showRoom) {
-        // Your own result first, with room to take it in; the party's follows on tap.
-        return (
-          <>
-            <Header
-              notice={connectionStatus}
-              back={askLeave}
-              title={`Round ${view.round_id} · You`}
-              right={hostHeaderActions}
-            />
-            <motion.div
-              className="personal-result"
-              initial={reduced ? false : "hidden"}
-              animate="shown"
-              variants={{ shown: { transition: { staggerChildren: 0.09 } } }}
-            >
-              <motion.div variants={recapItem} className="personal-result-head">
-                <div className="result-stamp-row">
-                  {mine && (
-                    <Stamp tone={goodOutcome(mine) ? "lime" : "red"}>
-                      {OUTCOME_STAMP[mine]}
-                    </Stamp>
-                  )}
-                  {myRole && <RoleBadge role={myRole} />}
-                </div>
-                <h1>{outcomeHeadline(mine, myRole, cast?.bait_decoy)}</h1>
-                <div className={`round-points ${net > 0 ? "lime" : net < 0 ? "terra" : "muted"}`}>
-                  {net === 0 ? "0" : signed(net)} {Math.abs(net) === 1 ? "point" : "points"}
-                </div>
-              </motion.div>
-              <motion.div variants={recapItem} className="recap-details">
-                <dl className="score-breakdown">
-                  {recap ? recap.lines.map((line, i) => (
-                    <div key={i} className={line.card ? "card-line" : undefined}>
-                      <dt>{line.card ? cardLineLabel({ card: line.card, from: line.from ?? "" }, view.my_id, who) : line.label}</dt>
-                      <dd className={line.points < 0 ? "terra" : line.points ? "" : "muted"}>{line.points ? signed(line.points) : "0"}</dd>
-                    </div>
-                  )) : <>
-                  {!score.voided && <div>
-                    <dt>
-                      {r.was_imposter
-                        ? r.last_word ? "Last Word · named the word" : r.escaped ? "Escaped" : "Caught"
-                        : myRole === "accomplice"
-                          ? r.escaped ? "Imposter escaped" : "Imposter caught"
-                          : <>Voted {playerName(r.my_vote)}{myRole === "judge" && judgeDoubles(activePlayers.length) ? " ×2" : ""}</>}
-                    </dt>
-                    <dd className={score.base ? "" : "muted"}>{signed(score.base)}</dd>
-                  </div>}
-                  {score.voided && (
-                    <div>
-                      <dt>Spotted · no gains</dt>
-                      <dd className="terra">0</dd>
-                    </div>
-                  )}
-                  {bonusRows.filter(([, paid]) => paid).map(([label]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>+1</dd>
-                    </div>
-                  ))}
-                  {(score.cards ?? []).map((line, i) => (
-                    <div key={`card-${i}`} className="card-line">
-                      <dt>{cardLineLabel(line, view.my_id, who)}</dt>
-                      <dd className={line.points < 0 ? "terra" : ""}>{signed(line.points)}</dd>
-                    </div>
-                  ))}
-                  {!!score.bluff && (
-                    <div>
-                      <dt>Nobody voted for you</dt>
-                      <dd>+{score.bluff}</dd>
-                    </div>
-                  )}
-                  {(!r.was_imposter || view.betting.my_stake) ? (
-                    <div>
-                      <dt>{betLabel}</dt>
-                      <dd className={score.bet < 0 ? "terra" : score.bet ? "" : "muted"}>
-                        {score.bet ? signed(score.bet) : view.betting.my_stake ? "0" : "No bet"}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {r.report_round !== null && (
-                    <div>
-                      <dt>Reports · Round {r.report_round}</dt>
-                      <dd className="terra">
-                        {score.penalty ? `−${score.penalty}` : "0 · at zero"}
-                      </dd>
-                    </div>
-                  )}
-                  </>}
-                </dl>
-                <div className="personal-score">
-                  <span>Your score</span>
-                  <strong>
-                    <span className="muted">{before}</span> →{" "}
-                    <span className={net < 0 ? "terra" : "lime"}>
-                      {score.after}
-                    </span>
-                  </strong>
-                </div>
-                <SessionProgress
-                  score={score.after}
-                  target={view.score_session.target}
-                />
-              </motion.div>
-            </motion.div>
-            {footer(
-              <Button onClick={() => setRoomSeen(view.round_id)}>See the room</Button>,
-            )}
-          </>
-        );
-      }
-      return (
-        <>
-          <Header
-            notice={connectionStatus}
-            back={askLeave}
-            title={`Round ${view.round_id} · Results`}
-            right={hostHeaderActions}
-          />
           <motion.div
-            className="result-content"
-            initial={reduced ? false : "hidden"}
-            animate="shown"
-            variants={{ shown: { transition: { staggerChildren: 0.09 } } }}
+            className={`role-flip ${view.private_role?.imposter ? "is-imposter" : ""}`}
+            // After the role screen the card still flips in, rather than appearing turned.
+            initial={view.private_role?.role ? { rotateY: 0 } : false}
+            animate={{ rotateY: revealed ? 180 : 0 }}
+            transition={{
+              duration: reduced ? 0 : MOTION.roleReveal,
+              ease: MOTION.easeOut,
+            }}
           >
-            <motion.div variants={recapItem} className="recap-verdict-card">
-              {verdictCard(
-                { imposter_id: r.imposter_id, escaped: r.escaped, tied: !r.accused_id },
-                !reduced && visible,
-                true,
+            <div className="role-front">
+              <CardBacks count={1} />
+              <Stamp className="role-front-stamp">Top secret</Stamp>
+            </div>
+            <div className="role-back" aria-hidden={!revealed}>
+              {revealed && view.private_role && (
+                <Stamp className="role-back-stamp">
+                  {view.private_role.imposter ? "Forged" : "Eyes only"}
+                </Stamp>
               )}
-            </motion.div>
-            <motion.section
-              variants={recapItem}
-              className="everyone-results round-results-scores"
-              aria-labelledby="everyone-results-title"
-            >
-              <RoundScores result={r} players={view.players} viewer={view.my_id} avatar={(player) => <Avatar player={player} />} />
-            </motion.section>
-            <BountyNote view={view} />
-            <CardsReplay view={view} who={who} />
-            <motion.div variants={recapItem} className="recap-details">
-            <div className="result-pair round-flow-word">
-              <div>
-                <small>Secret word:</small>
-                <strong>{r.word}</strong>
-              </div>
-              {cast?.decoy_word && (
-                <div>
-                  <small>Decoy word:</small>
-                  <strong>{cast.decoy_word}</strong>
-                </div>
+              {revealed && view.private_role && (
+                !view.private_role.imposter && view.private_role.definition ? (
+                  <RoleMeaning
+                    key={view.round_id}
+                    word={view.private_role.clue}
+                    definition={view.private_role.definition}
+                    label={view.private_role.role === "decoy" && !baitDecoy(activePlayers.length) ? "Your decoy word" : undefined}
+                  />
+                ) : (
+                  <RoleClue
+                    clue={view.private_role.clue}
+                    imposter={view.private_role.imposter}
+                  />
+                )
               )}
             </div>
-            {r.definition && (
-              <details className="result-definition" key={view.round_id}>
-                <summary>Word meaning</summary>
-                <p>{r.definition}</p>
-              </details>
-            )}
-            {view.score_session.complete && (
-              <p className="muted compact center">
-                Session target reached. Final standings follow reports and Drink
-                or Dare.
-              </p>
-            )}
-            </motion.div>
           </motion.div>
+          {revealed && view.private_role?.role && (
+            <RoleIntel
+              role={view.private_role.role}
+              name={playerName}
+              players={activePlayers.length}
+              imposterId={view.private_role.imposter_id ?? undefined}
+              clearedId={view.private_role.cleared_id ?? undefined}
+            />
+          )}
+          <p className="muted center role-reminder">
+            {revealed && view.private_role?.role
+              ? castCopy(view.private_role.role, activePlayers.length).reminder
+              : revealed
+              ? view.private_role?.imposter
+                ? "Blend in. Keep them guessing."
+                : "Give a clue. Don’t say the word."
+              : "Keep your screen private."}
+          </p>
           {footer(
-            <>
-              {view.reporting && (view.reporting.my_reports === null ? (
-                <Button kind="text" disabled={busy} onClick={() => { setReportTargets([]); setReportOpen(true); }}>
-                  Report a rule violation
-                </Button>
-              ) : <p className="muted center compact" role="status">Report submitted.</p>)}
-              {view.is_host ? (
-                <Button className="round-recap-continue" disabled={busy} onClick={() => send("punish")}>
-                  Continue <Icon name="back" size={22} />
-                </Button>
-              ) : <p className="muted center compact">Waiting for the host to continue</p>}
-            </>,
+            <Button
+              disabled={busy}
+              onClick={() => {
+                if (!revealed) {
+                  if (!document.hidden) {
+                    document.documentElement.removeAttribute(
+                      "data-private-concealed",
+                    );
+                    revealRound.current = view.round_id;
+                    setRevealed(true);
+                  }
+                } else nav(null, -1);
+              }}
+            >
+              {revealed ? "Hide & return" : "Reveal my role"}
+            </Button>,
           )}
         </>
       );
-    }
-    if (view.phase === "punishment" && view.punishment) {
-      const p = view.punishment;
-      const mine = p.player_id === view.my_id;
-      const recipient = person(p.player_id);
-      const skip = () => execute(() => act("skip", p.turn, view.round_id));
-      const giverMissing = !person(p.giver_id)?.connected;
-      const replaceGiver = view.is_host &&
-        recipient?.connected &&
-        giverMissing && (
-          <Button
-            kind="outline"
-            disabled={busy}
-            onClick={() =>
-              execute(() => act("reassign", p.turn, view.round_id))
-            }
-          >
-            Choose another dare giver
-          </Button>
-        );
-      return (
-        <>
-          <Header
-            back={askLeave}
-            title="Drink or Dare"
-            right={hostHeaderActions}
-            notice={connectionStatus}
-          />
-          <Type className="center punishment-counter">
-            Sentencing · Turn {p.turn} of {p.total}
-          </Type>
-          {!p.choice ? (
-            <>
-              <h1 className="center">
-                {mine
-                  ? `${me?.name}, your turn.`
-                  : `${recipient?.name}’s turn.`}
-              </h1>
-              <div className="turn-avatar">
-                <Rays />
-                <Avatar player={recipient} large mine={mine} />
-              </div>
-              <p className="muted center">
-                {mine
-                  ? p.turn === 1
-                    ? "The app picked you first."
-                    : "The app picked you next."
-                  : "Let them choose their fate."}
-              </p>
-              {footer(
-                mine ? (
-                  <>
-                    <div className="punishment-tiles">
-                      <Button
-                        className="punishment-option"
-                        disabled={busy}
-                        onClick={() => send("choice", "drink")}
-                      >
-                        <Art name="a9-drink" />
-                        Drink
-                      </Button>
-                      <Button
-                        kind="outline"
-                        className="punishment-option"
-                        disabled={busy}
-                        onClick={() => send("choice", "dare")}
-                      >
-                        <Art name="a10-dare" />
-                        Dare
-                      </Button>
-                    </div>
-                    <Button kind="text" disabled={busy} onClick={skip}>
-                      Skip
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="muted center">
-                      Waiting for {recipient?.name} to choose.
-                    </p>
-                    {view.is_host && !recipient?.connected && (
-                      <Button kind="text" disabled={busy} onClick={skip}>
-                        Skip disconnected player
-                      </Button>
-                    )}
-                  </>
-                ),
-              )}
-            </>
-          ) : p.choice === "dare" ? (
-            <>
-              <h1 className="center dare-title">
-                <span>
-                  {giverMissing
-                    ? "Waiting for the dare giver"
-                    : `${playerName(p.giver_id)} gives ${recipient?.name}`}
-                </span>
-                {!giverMissing && <span> a dare.</span>}
-              </h1>
-              <div className="dare-pair">
-                <Mugshot caption="Dare giver">
-                  <Avatar player={person(p.giver_id)} large />
-                </Mugshot>
-                <DareArrow />
-                <Mugshot caption={mine ? "Your turn" : "Their turn"}>
-                  <Avatar player={recipient} large mine={mine} />
-                </Mugshot>
-              </div>
-              {!giverMissing && (
-                <p className="center">
-                  {playerName(p.giver_id)} makes it up.
-                  <br />
-                  The room takes it from here.
-                </p>
-              )}
-              {footer(
-                mine ? (
-                  <>
-                    {replaceGiver}
-                    <Button disabled={busy} onClick={() => send("done")}>
-                      Done
-                    </Button>
-                    <Button kind="text" disabled={busy} onClick={skip}>
-                      Skip
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="muted center">
-                      Waiting for {recipient?.name} to finish.
-                    </p>
-                    {view.is_host &&
-                      (!recipient?.connected || giverMissing) && (
-                        <>
-                          {replaceGiver}
-                          <Button kind="text" disabled={busy} onClick={skip}>
-                            Skip this turn
-                          </Button>
-                        </>
-                      )}
-                  </>
-                ),
-              )}
-            </>
-          ) : (
-            <>
-              <h1 className="center">{recipient?.name} chose Drink.</h1>
-              <Art name="a9-drink" className="drink-art" />
-              <h2 className="center">Your drink, your choice.</h2>
-              <p className="muted center">Non-alcoholic is welcome.</p>
-              {footer(
-                mine ? (
-                  <>
-                    <Button disabled={busy} onClick={() => send("done")}>
-                      Done
-                    </Button>
-                    <Button kind="text" disabled={busy} onClick={skip}>
-                      Skip
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="muted center">
-                      Waiting for {recipient?.name} to finish.
-                    </p>
-                    {view.is_host && !recipient?.connected && (
-                      <Button kind="text" disabled={busy} onClick={skip}>
-                        Skip this turn
-                      </Button>
-                    )}
-                  </>
-                ),
-              )}
-            </>
-          )}
-        </>
-      );
-    }
-    if (v2 && (view.phase === "session_complete" || view.phase === "ended"))
+    if (view.phase === "session_complete" || view.phase === "ended")
       return <Finale view={view} story={() => nav("story")} busy={busy} logs={exportLogsButton()}
         restart={() => send("new_session")} leave={view.phase === "ended" ? () => void execute(close) : askLeave}/>;
-    if (["rankings", "session_complete", "ended"].includes(view.phase)) {
-      const ended = view.phase === "ended";
-      const complete = view.phase === "session_complete";
-      const final = ended || complete;
-      const sorted = [...view.players].sort(
-        (a, b) => b.points - a.points || a.name.localeCompare(b.name),
-      );
-      const winners = complete
-        ? sorted.filter((p) => view.score_session.winner_ids.includes(p.id))
-        : sorted.filter((p) => p.points === sorted[0]?.points);
-      return (
-        <>
-          {final && <Confetti />}
-          {!ended && (
-            <Header
-              title={
-                complete
-                  ? `Session ${view.score_session.number} complete`
-                  : "Party"
-              }
-              right={hostHeaderActions}
-              notice={connectionStatus}
-            />
-          )}
-          {complete && (
-            <div className="session-victory" aria-hidden="true">
-              <Art name="a11-trophy" />
-              <Stamp slam delay={0.5}>Case closed</Stamp>
-            </div>
-          )}
-          {complete && (
-            <Type className="center victory-line">
-              First to {view.score_session.target} · Session {view.score_session.number}
-            </Type>
-          )}
-          <div className="rankings-heading">
-            <h1>
-              {complete
-                ? winners.length === 1
-                  ? `${winners[0].name} wins!`
-                  : "A shared victory!"
-                : ended
-                  ? "That’s a wrap."
-                  : "The standings"}
-            </h1>
-            {!final && <Icon name="trophy" size={52} className="lime" />}
-          </div>
-          <p className="muted">
-            {complete
-              ? `Target reached · ${view.score_session.target} points`
-              : ended
-                ? `${view.name} · Final standings`
-                : `Session ${view.score_session.number} · First to ${view.score_session.target}`}
-          </p>
-          {!final && (
-            <SessionProgress
-              score={sorted[0]?.points ?? 0}
-              target={view.score_session.target}
-            />
-          )}
-          {!final && <WantedPoster view={view} who={who} />}
-          <div className="standings">
-            {sorted.map((p) => {
-              const rank = sorted.findIndex((x) => x.points === p.points) + 1;
-              const winning = final && winners.some((w) => w.id === p.id);
-              return (
-                <motion.div
-                  layout={!reduced}
-                  transition={{ type: "spring", stiffness: 240, damping: 28 }}
-                  className="rank-row"
-                  key={p.id}
-                >
-                  <span className={`rank ${rank === 1 ? "lime" : ""}`}>
-                    {winning ? <Icon name="crown" /> : rank}
-                  </span>
-                  <Avatar player={p} mine={p.id === view.host_id} />
-                  <div className="player-details">
-                    <strong className={winning ? "lime" : ""}>
-                      {p.name}
-                      <StandingTags cards={view.cards} id={p.id} />
-                    </strong>
-                    <span>
-                      {p.left
-                        ? "Left party"
-                        : !p.connected
-                          ? "Disconnected"
-                          : p.id === view.my_id
-                            ? `You${view.is_host ? " · Host" : ""}`
-                            : p.id === view.host_id
-                              ? "Host"
-                              : ""}
-                    </span>
-                  </div>
-                  <div className="score">
-                    <ScoreValue
-                      value={p.points}
-                      from={
-                        final
-                          ? p.points
-                          : p.points - p.earned + p.report_penalty
-                      }
-                    />
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-          {ended && (
-            <h2 className="center party-winner">
-              {winners.length === 1
-                ? `${winners[0].name} wins the party!`
-                : "A shared victory!"}
-            </h2>
-          )}
-          {complete && (
-            <p className="muted center session-restart-note">
-              Next session: everyone starts at 0.
-              <br />
-              Players stay connected.
-            </p>
-          )}
-          {footer(
-            ended ? (
-              <>
-                {!!view.cards?.story?.plays.length && (
-                  <Button onClick={() => nav("story")}>Story of the night</Button>
-                )}
-                <Button kind={view.cards?.story?.plays.length ? "outline" : "primary"} disabled={busy} onClick={() => execute(close)}>
-                  Back to home
-                </Button>
-                {exportLogsButton()}
-              </>
-            ) : view.is_host ? (
-              <>
-                {complete && !!view.cards?.story?.plays.length && (
-                  <Button onClick={() => nav("story")}>Story of the night</Button>
-                )}
-                {!complete && kickoffToggle}
-                <Button
-                  disabled={busy}
-                  onClick={() => send(complete ? "new_session" : "next")}
-                >
-                  {complete ? "Start next session" : "Next round"}
-                </Button>
-                <Button kind="outline" disabled={busy} onClick={askLeave}>
-                  End party
-                </Button>
-                {complete && exportLogsButton()}
-              </>
-            ) : (
-              <>
-                {complete && !!view.cards?.story?.plays.length && (
-                  <Button onClick={() => nav("story")}>Story of the night</Button>
-                )}
-                <p className="muted center">
-                  Waiting for {playerName(view.host_id)} to{" "}
-                  {complete ? "start the next session" : "choose the next round"}.
-                </p>
-                {complete && exportLogsButton()}
-              </>
-            ),
-          )}
-        </>
-      );
-    }
     return null;
   }
   // A drawer still on their card keeps the draw screen's identity when the
@@ -4692,7 +2608,7 @@ export default function App() {
       ? "turn"
           : "phase";
   return (
-    <div className={`app-shell ${v2 ? "illustrated-shell" : ""} ${scanning ? "is-scanning" : ""}`}>
+    <div className={`app-shell illustrated-shell ${scanning ? "is-scanning" : ""}`}>
       <AnimatePresence mode="wait" initial={false} custom={direction}>
         <ScreenTransition
           key={screenKey}
@@ -4913,9 +2829,9 @@ export default function App() {
           </MotionSheet>
         )}
         {reportOpen && view?.phase === "results" && view.reporting && (
-          <MotionSheet key="report-round" className={v2 ? "complaint-sheet v2-report" : "complaint-sheet"} labelledBy="report-round-title" busy={busy} onDismiss={() => setReportOpen(false)}>
+          <MotionSheet key="report-round" className="complaint-sheet v2-report" labelledBy="report-round-title" busy={busy} onDismiss={() => setReportOpen(false)}>
             <button className="sheet-close icon-button" aria-label="Close report" disabled={busy} onClick={() => setReportOpen(false)}><Icon name="x" /></button>
-            {v2 ? <p>More than half the table must report the same player for them to lose a point after the next completed round.</p> : <Type>Complaint · Round {view.round_id}</Type>}
+            <p>More than half the table must report the same player for them to lose a point after the next completed round.</p>
             <h2 id="report-round-title">Report a rule violation</h2>
             <p className="muted">Select one or more players.</p>
             <div className="report-sheet-list" role="group" aria-label="Players to report">
@@ -4923,7 +2839,7 @@ export default function App() {
                 const checked = reportTargets.includes(id);
                 return <button key={id} type="button" className="report-sheet-row" role="checkbox" aria-checked={checked} disabled={busy} onClick={() => setReportTargets((current) => checked ? current.filter((id2) => id2 !== id) : [...current, id])}>
                   <span className={`report-sheet-check ${checked ? "checked" : ""}`}>{checked && <Icon name="check" size={16} />}</span>
-                  {v2 ? <img className="v2-portrait" alt={playerName(id)} src={"/art/v2/" + person(id)?.look + "-portrait.webp"}/> : <Avatar player={person(id)} />}
+                  <img className="v2-portrait" alt={playerName(id)} src={"/art/v2/" + person(id)?.look + "-portrait.webp"}/>
                   <strong>{playerName(id)}</strong>
                   {checked && <Stamp slam className="reported-stamp">Reported</Stamp>}
                 </button>;
