@@ -2287,7 +2287,16 @@ export default function App() {
       return (
         <>
           <Header title="Story of the night" back={() => nav(null, -1)} />
-          <StoryOfTheNight view={view} who={who} />
+          <StoryOfTheNight view={view} who={who} illustrated={v2}/>
+          {v2 && typeof navigator.share === "function" && (
+            <Button onClick={()=>void execute(async()=>{
+              try {
+                await navigator.share({ title:"Story of the night", text:document.querySelector<HTMLElement>(".pc-story")?.innerText });
+              } catch(error) {
+                if (!(error instanceof DOMException && error.name==="AbortError")) throw error;
+              }
+            })}>Share</Button>
+          )}
           {footer(<Button kind="outline" onClick={() => nav(null, -1)}>Back to the standings</Button>)}
         </>
       );
@@ -2816,7 +2825,7 @@ export default function App() {
                         action: {id: requestId(), round_id: s.view.round_id, kind: "look", value: selectedLook},
                       });
                     } catch {
-                      setError("You have a seat. Pick a free look at the table.");
+                      setNotice("You have a seat. Pick a free look at the table.");
                     }
                   }
                   adopt(s);

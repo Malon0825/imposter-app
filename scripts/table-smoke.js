@@ -35,7 +35,22 @@ async function table(page) {
       }
       throw Error("Waiting for "+phase+" got "+(await state(party)).phase);
     };
-    let beat;
+    let beat, guest;
+    const showGuest = async (session,name,selector)=>{
+      if(!guest) {
+        guest=await page.context().newPage();
+        await guest.setViewportSize({width:360,height:740});
+        await guest.goto(base+"/?ui=v2");
+      }
+      await guest.evaluate(data=>sessionStorage.setItem("imposter.session.v1",JSON.stringify(data)),session);
+      await guest.reload();
+      await guest.locator(selector).first().waitFor();
+      await guest.waitForTimeout(550);
+      if(await guest.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error("Overflow "+name);
+      await guest.screenshot({path:path+name+".png"});
+      await guest.close();
+      guest=null;
+    };
     try {
       for(const player of ["Jo","Rico","Mae","Theo","Lin","Kim","Gil","Fran","Ben","Ali","Sam"].slice(0,size-1))
         all.push(await api("join",{invitation:party.credentials.native_invitation,player}));
@@ -58,6 +73,7 @@ async function table(page) {
       if(size>6||size===3)continue;
       for(const s of all.slice(1))await act(s,"ready",true);
       if(size===6) {
+        await showGuest(all[1],"08-lobby",".screen-lobby .v2-app");
         await act(party,"power_cards",true);
         await act(party,"dev_cards",{points:5});
         await act(party,"random_rules",true);
@@ -80,6 +96,7 @@ async function table(page) {
       await capture("11-topic-chosen");
       if(size===6){
         await wait("draw");
+        await showGuest(all[1],"13-draw",".v2-tray-static");
         await page.getByRole("button",{name:"Draw · 2 points"}).click();
         await page.getByRole("button",{name:"Tap the card to reveal it"}).click();
         await capture("13-draw-host");
@@ -100,6 +117,7 @@ async function table(page) {
       await capture("15-discussion-host-"+size);
       if(size===6){
         rates.push(["discussion",await rate()]);
+        await showGuest(all[1],"15-discussion",".screen-discussion .v2-app");
         await page.locator(".v2-seal").hover();
         await page.mouse.down();
         await page.locator(".v2-peek").waitFor();
@@ -142,6 +160,7 @@ async function table(page) {
         await page.getByText("Drink or Dare",{exact:true}).first().waitFor();
         await capture("24-drink-or-dare-host");
         const actor=all.find(s=>s.credentials.player_id===v.punishment.player_id);
+        if(n===0)await showGuest(actor,"24-drink-or-dare",".v2-choices");
         await act(actor,"choice","dare");
         await page.getByRole("button",{name:"Swap giver"}).waitFor();
         await capture("24-drink-or-dare-dare");
@@ -149,8 +168,10 @@ async function table(page) {
       }
       await page.locator(".v2-standings").waitFor();
       await capture("25-standings-host");
+      await showGuest(all[1],"25-standings",".v2-standings");
     } finally {
       clearInterval(beat);
+      if(guest) await guest.close();
       await page.evaluate(()=>sessionStorage.clear());
       for(const s of all.reverse())await api("close",{session_id:s.session_id}).catch(()=>{});
       await page.reload();

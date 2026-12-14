@@ -253,7 +253,7 @@ function swing(p: StoryPlay) {
   return Math.max(moved, Math.abs(p.effect.owner_total ?? 0) * (["midas-touch", "double-or-nothing"].includes(p.card) ? 1 : 0));
 }
 
-export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
+export function StoryOfTheNight({ view, who, illustrated = false }: { view: View; who: Who; illustrated?: boolean }) {
   const story = view.cards?.story;
   const plays = story?.plays ?? [];
   const golden = plays.filter((p) => p.real_tier === "golden" && !p.cancelled);
@@ -269,7 +269,16 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
     <article className="paper pc-story">
       <header>
         <Type>Party edition · Session {view.score_session.number}</Type>
-        <h1 className="pc-masthead">The Imposter Times</h1>
+        <h1 className="pc-masthead">{illustrated ? "Story of the night" : "The Imposter Times"}</h1>
+        {illustrated && <div className="story-pictures">
+          {[...new Set(plays.map(p=>p.player_id))].slice(0,3).map(id=>{
+            const player = view.players.find(p=>p.id===id);
+            return player && <figure key={id}>
+              <img src={"/art/v2/"+player.look+"-portrait.webp"} alt=""/>
+              <figcaption>{player.name}</figcaption>
+            </figure>;
+          })}
+        </div>}
         <div className="rule" />
         <h2 className="pc-headline">
           {winners.length ? `${winners.map((w) => w.name).join(" & ").toUpperCase()} ${winners.length > 1 ? "TAKE" : "TAKES"} THE NIGHT` : "CASE CLOSED"}

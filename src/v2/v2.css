@@ -1435,3 +1435,14 @@ button.v2-seat-box {
 .v2-tally { color:var(--cream); font-size:15px; }
 .v2-tally summary { padding:12px; cursor:pointer; }
 .v2-tally ul { max-height:20dvh; overflow:auto; margin:0; padding:4px 14px; list-style:none; background:#1c120f; }
+
+.illustrated-shell .pc-story .col { column-count:1; }
+.illustrated-shell .pc-story section { padding:10px; background:#fff0cfaa; border-radius:6px; margin:12px 0; }
+.illustrated-shell .pc-story p { font-size:15px; }
+.illustrated-shell .pc-story .pc-masthead { text-transform:none; letter-spacing:-.02em; transform:rotate(-2deg); }
+.story-pictures { margin:16px 0; display:flex; justify-content:center; gap:4px; }
+.story-pictures figure { position:relative; background:#fff5dc; padding:5px; margin:0; width:31%; transform:rotate(-5deg); box-shadow:1px 4px 6px #481c0c55; }
+.story-pictures figure:nth-child(2) { transform:rotate(6deg); }
+.story-pictures figure::after { content:""; position:absolute; top:-10px; right:0; width:26px; height:38px; background:url(/art/v2/story-clip.webp) center/contain no-repeat; }
+.story-pictures img { width:100%; aspect-ratio:1; object-fit:cover; background:#65361d; }
+.story-pictures figcaption { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:600 14px Fredoka,sans-serif; }
