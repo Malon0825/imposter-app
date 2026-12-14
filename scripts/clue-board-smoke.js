@@ -305,7 +305,7 @@ async function clueBoardSmoke(page) {
       .getByRole("button", { name: "Open the vote", exact: true })
       .click();
     await guests[0].getByRole("dialog").waitFor({ state: "hidden" });
-    await page.locator(".screen-voting .v2-board-link").click();
+    await page.locator(".screen-voting .v2-sub-link").click();
     await page
       .locator(".player-row")
       .filter({ hasText: "Mia" })

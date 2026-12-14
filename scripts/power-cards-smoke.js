@@ -160,8 +160,13 @@ async function powerCardsSmoke(hostPage) {
     for (const page of pages.slice(2)) await button(page, "Ready to vote").click();
     await button(pages[1], "Ready to vote").click();
     await button(pages[1], "Ready ✓ · Tap to undo").click();
+    // The host learns about the undo on its next poll, so wait for it to land
+    // (the guest's button flips back first) instead of reading the host at once.
+    await button(pages[1], "Ready to vote").waitFor({ timeout: 5000 });
+    const waiting = hostTab.locator(".v2-wait").getByText(names[1], { exact: true });
+    await waiting.waitFor({ timeout: 5000 }).catch(() => {});
+    assert(await waiting.isVisible(), "the host sees who is waiting");
     assert(await button(hostTab, "Open the vote").isDisabled(), "undo blocks the host again");
-    assert(await hostTab.locator(".v2-wait").getByText(names[1], { exact: true }).isVisible(), "the host sees who is waiting");
     await button(pages[1], "Ready to vote").click();
     await button(hostTab, "Open the vote").click();
     checks.push("ready to vote, undo and name");
