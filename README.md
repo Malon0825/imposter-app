@@ -14,6 +14,12 @@ How the game works, exactly as coded: [MECHANICS.md](MECHANICS.md). The steps be
 
 ## Play
 
+In the 2.0 preview, tap **Host party**, name the party and check how the phone will stay connected. Tap **Invite** to show the QR. Guests can choose a look when joining. Tap **My look** at the table to change it. A look never tells you anyone’s role.
+
+The host opens **Settings** for points, topics, Random rules and Power cards. Tap the party name to see **Players**. Tap **Start the session** when everyone is ready. Hold the seal to peek at your role and release to hide it. **How to play → Check my card** opens a concealed card for a longer look. Use **Clue board** to read earlier turns. Tap a face for each pick, choose a bet if you want one, then lock your vote. After your own score, tap **See the room** to open the score breakdowns. The trophy opens Standings. After the session, **Story of the night** appears if anyone played a power card.
+
+### Released Android version
+
 1. Download **imposter-1.3.4-android.apk** from the [v1.3.4 release](https://github.com/Malon0825/imposter-app/releases/tag/v1.3.4) on the Android host, open it, and allow installation from your browser when Android asks. Android guests may also install it; browser guests need no installation. Connect everyone to the same reachable router's Wi-Fi. The signed APK includes ARM64 phones and x86_64 emulators; minimum Android 8 / API 26. Native Android guests need 1.3.3 or later to join and 1.3.4 or later to recover their seat after the host address changes. Older installs can join in the browser.
 2. Choose **Host party**, enter a name, and label the shared Wi-Fi. The host can enable background hosting with an ongoing notification, visit battery settings, or choose to keep the app open.
 3. Guests scan the host's QR using their Camera/QR reader to join through their chosen browser, or use **Join party → Scan invitation** inside the updated Android app to play natively. Android browser joining also offers **Open in Imposter** where supported. Enter a unique name and mark ready. Tapping the host's QR enlarges it; copy/paste is supported. Browser traffic uses unencrypted local HTTP, so use Wi-Fi you trust.
@@ -139,6 +145,18 @@ Party state and scores live in host memory. Force stopping or killing the host e
 
 ## Verification
 
+Run the checks below from the repo root before each milestone. Run browser checks against a fresh build and restart the bridge after rebuilding so guests get the same code as the host.
+
+```powershell
+python -I scripts/cards-from-sheet.py --check
+node scripts/rust.mjs test -p party-core --lib
+npx tsc --noEmit -p .
+npm test
+node scripts/word-deck-smoke.mjs
+```
+
+Also replay `scripts/welcome-smoke.js` and `scripts/table-smoke.js` using the same browser command as ui-smoke. They cover look choice, occupied seats, 3/4/6/12 players, 320/360/390 px screens, both verdicts, drawers and measured browser frames per second. Look under `output/playwright/v2/` for captures. Run the mixed-browser and recovery tests with separate browser contexts. At 210 px in both gallery languages, check that `window.overflowing` is `[]`. Check physical devices separately using the [review handoff](design/v2-3d-v1/HANDOFF.md).
+
 ```powershell
 npm test
 ```
@@ -174,7 +192,7 @@ Use `scripts/party-load-smoke.js` to hold a party of eight at the client's real 
 
 Run `npm run build`, then `scripts/web-guest-smoke.js` the same way, to play a mixed native/browser round. It also checks what a browser guest downloads from the host: at most 1.5 MB to the join screen, 1.5 MB more to the lobby, and 1 MB per round ([2.0 build spec](design/v2-3d-v1/BUILD-SPEC.md) §7). On 2026-11-26 the current app measured 751 KB, 52 KB and 617 KB.
 
-2.0 screens are being built next to the current ones. Open the app with `?ui=v2` to see them (remembered per browser; `?ui=v1` goes back), or open `playtest.html?ui=v2` to run the whole playtest table on them. The lobby, topic vote, round rule, card draw, role reveal, discussion, voting and the verdict are done so far; `v2-kit.html` shows the 2.0 kit on its own.
+The illustrated table is a 2.0 review build on the v2 branch. Use `?ui=v2` to preview it before the cutover. The public Android download is still 1.3.4. The standalone component preview is `v2-kit.html`.
 
 Use `scripts/shared-link-smoke.js` to confirm a party link pasted into a group chat survives the chat app's redirect and joins cleanly from fresh in-app browsers on iPhone and Android.
 

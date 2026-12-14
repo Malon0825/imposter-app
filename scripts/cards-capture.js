@@ -78,33 +78,35 @@ async function cardsCapture(hostPage) {
         pages.push(page);
       }
       const [hostTab] = pages;
+      await button(hostTab,"Settings").click();
       await hostTab.getByRole("switch", { name: "Power cards" }).click();
       await act(host, "dev_cards", { points: 6 });
       await shot(hostTab, "01-lobby");
-      await button(hostTab, "Start round").click();
-      await hostTab.getByRole("heading", { name: "What should we play?", exact: true }).waitFor({ timeout: 15000 });
+      await button(hostTab,"Close").click();
+      await button(hostTab, "Start the session").click();
+      await hostTab.getByRole("heading", { name: "Pick your topics", exact: true }).waitFor({ timeout: 15000 });
       const vote = (await call("state", { session_id: host.session_id })).topic_vote;
       const topic = (await call("catalog", {})).find((e) => e.id === vote.available_topics[0]).name;
       await Promise.all(pages.map(async (p) => {
         await button(p, topic).click();
-        await button(p, "Lock my vote").click();
+        await button(p, "Lock my votes").click();
       }));
-      await Promise.all(pages.map((p) => p.getByRole("heading", { name: "Draw a power card?" }).waitFor({ timeout: 15000 })));
+      await Promise.all(pages.map((p) => p.getByRole("heading", { name: "Draw a card" }).waitFor({ timeout: 15000 })));
       await shot(hostTab, "02-draw-offer");
       // The host draws and lingers; Ben skips and waits; others skip later.
       await button(hostTab, "Draw · 2 points").click();
-      await hostTab.locator(".pc-hint").waitFor({ timeout: 10000 });
+      await hostTab.locator(".v2-sealed").waitFor({ timeout: 10000 });
       await shot(hostTab, "03-sealed", 400);
       await button(pages[1], "Skip").click();
       await shot(pages[1], "04-draw-wait");
       for (const p of pages.slice(2)) await button(p, "Skip").click();
       await hostTab.getByRole("button", { name: "Tap the card to reveal it" }).click({ force: true });
-      await button(hostTab, "Add to my cards").waitFor({ timeout: 10000 });
+      await button(hostTab, "Continue").waitFor({ timeout: 10000 });
       await shot(hostTab, "05-revealed");
       // Roles are dealt while the host is still on the card.
       await pages[1].getByRole("button", { name: "Reveal my role" }).waitFor({ timeout: 15000 });
       await shot(pages[1], "06-roles-while-host-reads");
-      await button(hostTab, "Add to my cards").click();
+      await button(hostTab, "Continue").click();
       await hostTab.getByRole("button", { name: "Reveal my role" }).waitFor({ timeout: 15000 });
 
       const views = await Promise.all(sessions.map((s) => call("state", { session_id: s.session_id })));
@@ -125,7 +127,7 @@ async function cardsCapture(hostPage) {
       const passRole = async (p) => {
         await button(p, "Reveal my role").click();
         await p.getByRole("button", { name: /^See my/ }).click();
-        await p.locator(".role-title").waitFor();
+        await p.locator(".v2-role-name").waitFor();
         await button(p, "Hide & ready").click();
       };
       // Role reveal window: the hand, detail and confirm for Late Arrival.
@@ -175,41 +177,44 @@ async function cardsCapture(hostPage) {
         await p.locator(".sheet-scrim").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
         await button(p, "Ready to vote").click();
       }
-      await button(hostTab, "Open voting").click();
+      await button(hostTab, "Open the vote").click();
 
       // Ballot: Pocket Veto with a pick; Cold Feet then a bet change.
       const ballot = async (i, target) => {
         const p = pages[i];
-        await p.locator(".ballot-row, .crew-ballot").first().waitFor();
+        await p.locator("button.v2-seat-box").first().waitFor();
         if (await p.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-          await p.getByRole("group", { name: "Your accomplice?" }).locator("button:not([disabled])").first().click();
-          await p.getByRole("group", { name: "The decoy?" }).locator("button:not([disabled])").nth(1).click();
+          await p.locator("button.v2-seat-box").first().click();
+          await p.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         } else {
-          await p.locator(".ballot-row").filter({ hasText: target }).click();
-          if (views[i].private_role?.role === "detective") await p.getByRole("group", { name: "Who’s the accomplice?" }).locator("button:not([disabled])").last().click();
+          await p.locator("button.v2-seat-box").filter({ hasText: target }).click();
+          if (views[i].private_role?.role === "detective") await p.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         }
       };
       await ballot(d, names[imp]);
-      await pages[d].getByRole("button", { name: /^Bet 1 point/ }).click();
+      await pages[d].getByRole("radio", { name: "1", exact:true }).click();
+      await button(pages[d],"Add a card to your vote").click();
       await pages[d].locator(".pc-ballot-slot").getByRole("img", { name: "Cold Feet, common" }).first().click();
       // Tapping a ballot card opens its details; choose it from there.
       await pages[d].getByRole("button", { name: "Use it with my vote" }).click();
+
       await pages[d].locator(".pc-ballot-slot").scrollIntoViewIfNeeded();
       await shot(pages[d], "15-ballot-card");
-      await pages[d].getByRole("button", { name: /^(Lock vote|Confirm vote)/ }).click();
+      await button(pages[d],"Done").click();
+      await pages[d].getByRole("button", { name: /^Lock my vote/ }).click();
       await pages[d].getByRole("group", { name: /Cold Feet/ }).waitFor();
       await shot(pages[d], "16-locked-cold-feet");
       for (const [i, p] of pages.entries()) {
         if (i === d) continue;
         await ballot(i, names[imp]);
-        await p.getByRole("button", { name: /^(Lock vote|Confirm vote)/ }).click();
+        await p.getByRole("button", { name: /^Lock my vote/ }).click();
       }
-      await pages[imp].getByRole("heading", { name: "Caught. Name the real word." }).waitFor({ timeout: 15000 });
+      await pages[imp].getByText("Caught. Name the real word.").waitFor({ timeout: 15000 });
       await shot(pages[imp], "17-last-word");
       await shot(pages[a], "18-last-word-waiting", 200);
       const word = views.find((v) => v.private_role && !v.private_role.imposter && v.private_role.role !== "decoy").private_role.clue;
       await button(pages[imp], word).click();
-      await pages[a].locator(".personal-result").waitFor({ timeout: 20000 });
+      await pages[a].locator(".v2-personal").waitFor({ timeout: 20000 });
       await shot(pages[a], "19-your-result");
       await button(pages[a], "See the room").click();
       await pages[a].locator(".pc-replay").waitFor();
@@ -231,6 +236,8 @@ async function cardsCapture(hostPage) {
       await button(hostTab, "End party").click();
       await hostTab.getByRole("button", { name: "End party", exact: true }).last().click();
       await button(hostTab, "Story of the night").click();
+    await hostTab.locator(".pc-story").waitFor();
+    await hostTab.screenshot({path:"output/playwright/v2/29-story.png"});
       await shot(hostTab, "22-story");
     } finally {
       for (const ctx of contexts) await ctx.close();

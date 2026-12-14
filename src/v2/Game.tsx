@@ -1,8 +1,9 @@
+import { play } from "../sound";
 import { TimerRing } from "./TimerRing";
 import { LookPicker } from "./Bookends";
 import { CastLineup } from "../full-cast";
 import { Portrait, RoundEnd } from "./RoundEnd";
-import { StandingTags } from "../cards/Results";
+import { WantedPoster, StandingTags } from "../cards/Results";
 // The 2.0 game screens on the Table (DEV-PLAN.md M3): lobby, discussion,
 // voting and the verdict. App.tsx still owns the game state and actions and
 // hands them over in a V2Ctx; pieces with card or clue logic (the clue board,
@@ -73,6 +74,8 @@ export interface V2Ctx {
   editClue: (turn: number) => void;
   /** Host settings for the lobby drawer (existing controls). */
   hostSettings: ReactNode;
+  board: ReactNode;
+  kickoff: ReactNode;
   invite: () => void;
   recheck: () => void;
   closeSecret: () => void;
@@ -115,11 +118,13 @@ export interface V2Ctx {
 export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const { view } = ctx;
   const [help, setHelp] = useState(false);
+  const [board,setBoard] = useState(false);
   const [roster, setRoster] = useState(false);
   const [gear, setGear] = useState(false);
   const [standings, setStandings] = useState(view.phase === "rankings");
   const [peek, setPeek] = useState(false);
   const peeking = (on: boolean) => {
+    if(on) play("file");
     setPeek(on);
     ctx.onPeek(on);
   };
@@ -196,12 +201,20 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         {ctx.connection && <div className="v2-connection">{ctx.connection}</div>}
         {peek && <RolePeek ctx={ctx} />}
       </div>
+      {["discussion","voting"].includes(view.phase) && <>
+        <button className="v2-board-link" onClick={()=>setBoard(true)}>Clue board</button>
+        <Drawer title="Clue board" open={board} onClose={()=>setBoard(false)}><div onClick={e=>{if((e.target as HTMLElement).closest(".clue-edit")) setBoard(false);}}>{ctx.board}</div></Drawer>
+      </>}
       <Drawer open={standings} title="Standings" onClose={() => setStandings(false)}
         footer={view.phase === "rankings" && <div className="v2-drawer-foot">
           {view.is_host ? <GameButton disabled={ctx.busy} onClick={() => ctx.send("next")}>Next round</GameButton> :
             <p className="v2-line">Waiting for {ctx.name(view.host_id)} to start the next round.</p>}
         </div>}>
         <Standings ctx={ctx} />
+        {view.phase==="rankings" && view.is_host && <>
+          {ctx.kickoff}
+          <GameButton variant="secondary" onClick={()=>{setStandings(false);ctx.askLeave();}}>End party</GameButton>
+        </>}
       </Drawer>
       {view.is_host && <Drawer side="left" title={"Players · " + ctx.players.length + " of 12"} open={roster} onClose={() => setRoster(false)}
         footer={<GameButton onClick={() => {setRoster(false); ctx.invite();}}>Show invitation</GameButton>}>
@@ -221,7 +234,8 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
           <legend>Points to win</legend>
           {[10,15,20,25,30].map(n => <button key={n} aria-pressed={n===view.score_session.target} onClick={()=>ctx.send("session_target",n)}>{n}</button>)}
         </fieldset>}
-        {ctx.hostSettings}
+        <div onClick={e=>{if ((e.target as HTMLElement).closest(".button")) setGear(false);}}>{ctx.hostSettings}</div>
+        {["roles","voting","discussion"].includes(view.phase) && <GameButton variant="secondary" onClick={()=>{setGear(false);ctx.skipRound();}}>Skip round</GameButton>}
         <div className="v2-drawer-foot">
           {["discussion","voting","roles"].includes(view.phase) && !view.paused && (
             <GameButton variant="secondary" onClick={() => { setGear(false); ctx.send("pause"); }}>
@@ -270,7 +284,7 @@ function YourCards({ ctx }: { ctx: V2Ctx }) {
     <CardsTray
       open={false}
       onOpenChange={(open) => open && ctx.openHand()}
-      peek={hand.slice(0, 3).map((h) => <span key={h.id} className={`v2-card-top${h.playable ? " playable" : ""}`} />)}
+      peek={hand.slice(0, 3).map((h) => <span key={h.id} style={{backgroundImage:"url(/art/v2/card-back-sm.webp)",backgroundSize:"cover"}} className={`v2-card-top${h.playable ? " playable" : ""}`} />)}
     >
       {null}
     </CardsTray>
@@ -303,6 +317,7 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
       <div className="v2-podium" aria-hidden="true">
         {[sorted[1],sorted[0],sorted[2]].map(p=>p && <Art key={p.id} name={p.look+"-portrait"} alt={p.name}/>)}
       </div>
+      <WantedPoster view={ctx.view} who={ctx.who}/>
       <ol className="v2-standings standings">
         {sorted.map((p) => {
           const art = isLook(p.look) ? lookArt(p.look, "portrait", manifest) : null;
@@ -445,7 +460,7 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
             </KraftSlip>
           ))}
           {rule === "classic" && !view.paused && (
-            <button type="button" className="v2-slip v2-slip-button" disabled={ctx.busy} onClick={() => ctx.editClue(turn)}>
+            <button type="button" className="v2-slip v2-slip-button" aria-label={(mine?"Edit my clue for turn ":"Add clue for turn ")+turn} disabled={ctx.busy} onClick={() => ctx.editClue(turn)}>
               {mine ? `You: ${mine.text}` : `Your clue for turn ${turn}…`}
             </button>
           )}
@@ -470,7 +485,7 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
             <PlaysStrip view={view} who={ctx.who} />
             <PublicNotes view={view} who={ctx.who} />
           </div>
-          {waiting.length > 0 && <p className="v2-line v2-wait" role="status">Not ready to vote: {waiting.map(ctx.name).join(", ")}</p>}
+          {waiting.length > 0 && <p className="v2-line v2-wait" role="status">Not ready to vote: {waiting.map((id,i)=><span key={id}>{i>0?", ":""}<b>{ctx.name(id)}</b></span>)}</p>}
           {view.is_host ? (
             <>
               {ctx.confirmOpenVote && owed.length > 0 && (
@@ -525,6 +540,7 @@ function Voting({ ctx }: { ctx: V2Ctx }) {
   const ready = crew ? !!ballot.accomplice && !!ballot.decoy : detective ? !!ballot.vote && !!ballot.accomplice : !!ballot.vote;
   const locked = !!view.my_vote;
   const pick = (id: string) => {
+    play("tap");
     if (mode === "accomplice") {
       ballot.setAccomplice(id);
       if (crew && ballot.decoy === id) ballot.setDecoy(null);
@@ -548,7 +564,9 @@ function Voting({ ctx }: { ctx: V2Ctx }) {
       p.id === cleared ? "Cleared" : null,
     ].filter(Boolean);
     return {
-      onTap: locked || ctx.busy || view.paused || p.id === cleared ? undefined : () => pick(p.id),
+      selected: !!marks.length && p.id!==cleared,
+      disabled: ctx.busy || view.paused,
+      onTap: locked || p.id === cleared ? undefined : () => pick(p.id),
       tag: (
         <NameTag
           name={p.name}
@@ -595,6 +613,7 @@ function Voting({ ctx }: { ctx: V2Ctx }) {
                 ))}
               </div>
             )}
+            {role==="imposter" && <p className="v2-line">Escape to keep your points.</p>}
             {view.betting.eligible && (
               <>
                 <BetChips value={ballot.bet} max={view.betting.max_stake} onChange={ballot.setBet} disabled={ctx.busy || view.paused} />
@@ -617,7 +636,8 @@ function Voting({ ctx }: { ctx: V2Ctx }) {
           <p className="v2-line v2-tip">Your vote counts like anyone's. An odd vote can give you away.</p>
         )}
         <Actions tray={!!view.cards?.active}>
-          <div className="v2-old v2-notes">
+          <div className="v2-old v2-notes v2-vote-feed">
+            <PublicNotes view={view} who={ctx.who}/>
             <PlaysStrip view={view} who={ctx.who} />
           </div>
           {locked ? (

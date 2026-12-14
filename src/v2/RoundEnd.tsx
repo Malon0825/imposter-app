@@ -47,14 +47,14 @@ function Results({ctx}: {ctx: V2Ctx}) {
   const before = mine?.score_recap?.before ?? result.score.before;
   const change = result.score.after - before;
   if (!ctx.roomSeen && mine?.outcome) return (
-    <div className="v2-hud v2-hud-body">
+    <div className="v2-hud v2-hud-body v2-recap">
       <Headline sub={"Round " + view.round_id}>{ctx.outcome(mine.outcome, result.cast?.my_role).headline}</Headline>
       <div className="v2-personal">
         <Art name={"result-" + mine.outcome + "-sm"} />
         <Clipping>
           <h2>{change > 0 ? "+" : ""}{change} {Math.abs(change) === 1 ? "point" : "points"}</h2>
           <p>{before} → {result.score.after} · First to {view.score_session.target}</p>
-          {mine.score_recap?.lines.map((line,i) => <p key={i}>{line.label} {line.points>0?"+":""}{line.points}</p>)}
+          {mine.score_recap?.lines.map((line,i) => <p key={i}><span>{line.label}</span> {line.points>0?"+":""}{line.points}</p>)}
         </Clipping>
       </div>
       <Actions><GameButton onClick={ctx.seeRoom}>See the room</GameButton></Actions>
@@ -66,6 +66,7 @@ function Results({ctx}: {ctx: V2Ctx}) {
       <div className="v2-book" tabIndex={0}>
         <div className="v2-paper everyone-results round-results-scores">
           <RoundScores result={result} players={view.players} viewer={view.my_id} avatar={p=>p && <Portrait player={p}/>} />
+          {!result.accused_id && <p>No one was accused.</p>}
           <p>Secret word <strong>{result.word}</strong></p>
           {result.cast?.decoy_word && <p>Decoy word <strong>{result.cast.decoy_word}</strong></p>}
           {result.definition && <details><summary>Word meaning</summary>{result.definition}</details>}

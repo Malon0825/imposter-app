@@ -1404,3 +1404,34 @@ button.v2-seat-box {
 .illustrated-shell .pc-story { background:linear-gradient(110deg,#f7e5c2,#d5ad74); border:6px double #754721; border-radius:12px; box-shadow:0 7px 0 #372315; }
 .illustrated-shell .pc-story .pc-masthead { font:700 32px Fredoka,sans-serif; }
 .illustrated-shell .pc-story-round { background:#fff0cd; border:1px solid #9d753e; padding:10px; border-radius:6px; margin:12px 0; }
+
+.v2-board-link { position:absolute; left:8px; top:calc(env(safe-area-inset-top) + 50%); z-index:7; background:#27170d; border:1px solid var(--brass); min-height:44px; padding:6px 10px; border-radius:22px; color:var(--cream); font-weight:700; }
+.v2-drawer .players-list { --ink:var(--cream); --muted:#e5d4b7; }
+.v2-role-name { font:700 22px Fredoka,sans-serif; }
+.v2 .v2-role-card .role-goal { font-weight:700; }
+.v2 .v2-notes { --ink:#f6ecd6; --muted:#f4e6cc; color:var(--cream); }
+.v2 .v2-notes button { color:var(--cream); }
+.v2 :focus-visible, .illustrated-shell :focus-visible { outline:3px solid #fff; outline-offset:2px; box-shadow:0 0 0 5px #241300; }
+.illustrated-shell .pc-hand-sheet { background:linear-gradient(#3a2318,#21140e); border-top:2px solid #e8b765; }
+@media (prefers-reduced-motion:reduce) {
+  .illustrated-shell *, .illustrated-shell *::before, .illustrated-shell *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+}
+
+.v2 .v2-vote-feed { max-height:48px; overflow:auto; }
+.v2 .v2-vote-feed .pc-note { margin:0; padding:4px; }
+.screen-voting .v2-stage { top:50%; bottom:32%; }
+.screen-voting .v2-board-link { top:calc(env(safe-area-inset-top) + 108px); font-size:12px; }
+.v2 .v2-notes .pc-note { color:#211208; }
+
+/* Keep the painted shoulders overlapping but give each row its own touch area. */
+.v2-scene.crowded .v2-seat.v2-seat-box:is(.near,.far) {
+  width: 15.5%; height: 10.5%; aspect-ratio:auto; clip-path:none;
+}
+.v2-scene.crowded .v2-seat.far.v2-seat-box .v2-seat-tag { bottom:76%; }
+.v2-scene.crowded .v2-seat.near.v2-seat-box .v2-seat-tag { bottom:8%; }
+.v2-scene.crowded .v2-seat-box .v2-seat-tag { pointer-events:none; }
+.v2-drawer .pc-wanted { color:#301902; }
+
+.v2-tally { color:var(--cream); font-size:15px; }
+.v2-tally summary { padding:12px; cursor:pointer; }
+.v2-tally ul { max-height:20dvh; overflow:auto; margin:0; padding:4px 14px; list-style:none; background:#1c120f; }

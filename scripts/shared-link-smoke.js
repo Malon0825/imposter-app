@@ -40,7 +40,7 @@ async function sharedLinkSmoke(page) {
       await guest.getByRole("button", { name: "Continue in browser", exact: true }).click();
       await guest.getByRole("textbox", { name: "Your name", exact: true }).fill(name);
       await guest.getByRole("button", { name: "Join party", exact: true }).click();
-      await guest.getByRole("button", { name: "I’m ready", exact: true }).waitFor();
+      await guest.getByRole("button", { name: "I'm ready", exact: true }).waitFor();
     }
     const view = await call("state", { session_id: host.session_id });
     assert(view.players.length === phones.length + 1, `Expected ${phones.length + 1} players, saw ${view.players.length}`);

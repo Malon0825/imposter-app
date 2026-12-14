@@ -15,6 +15,8 @@ export interface TablePlayer {
   pose?: Exclude<Pose, "portrait">;
   tag?: ReactNode;
   /** Makes the seat a button (voting: tap a face). */
+  selected?: boolean;
+  disabled?: boolean;
   onTap?: () => void;
 }
 
@@ -76,7 +78,7 @@ function SeatTag({ seat, player, index }: { seat: Seat; player: TablePlayer; ind
   const className = `v2-seat v2-seat-box ${seat.row}${index % 2 ? " tag-low" : ""}`;
   const tag = player.tag && <div className="v2-seat-tag">{player.tag}</div>;
   return player.onTap ? (
-    <button type="button" className={className} style={seatStyle(seat, index)} onClick={player.onTap} aria-label={player.name}>
+    <button type="button" className={className} style={seatStyle(seat, index)} onClick={player.onTap} aria-pressed={player.selected} disabled={player.disabled} aria-label={player.name}>
       {tag}
     </button>
   ) : (

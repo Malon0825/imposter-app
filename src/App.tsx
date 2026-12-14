@@ -1820,9 +1820,9 @@ export default function App() {
                   )}
                 </span>
               )}
-              {showClues && clueHistory(p.id, p.id === view?.my_id)}
+              {showClues && clueHistory(p.id, p.id === view?.my_id && view.phase === "discussion")}
               {showClues &&
-                view &&
+                view?.phase === "discussion" &&
                 (view.round_rule === "act_it" ||
                   view.round_rule === "sound_only") &&
                 p.id === view.my_id &&
@@ -1842,7 +1842,7 @@ export default function App() {
                     Mark my turn performed
                   </button>
                 )}
-              {showClues &&
+              {showClues && view?.phase === "discussion" &&
                 (!view?.round_rule || view.round_rule === "classic") &&
                 p.id === view?.my_id &&
                 !view.clues?.some(
@@ -2305,7 +2305,9 @@ export default function App() {
                   "One imposter has a hint, not the word. Clue, argue, vote.",
                   [
                     "Join the same Wi-Fi and be in the same room.",
-                    "Check your private role. Civilians see the word. The imposter gets a hint.",
+                    "Pick a look at the table. It has nothing to do with your role.",
+                    "Check your private role. The Imposter gets a hint. The Decoy may see a different word.",
+                    "Hold the seal to peek. Let go to hide your role. Open the clue board to read earlier turns.",
                     "Give clues. Classic uses spoken clues. Act It uses silent movements without spelling or mouthing words. Sound Only uses sounds you make yourself, with no words, lyrics, gestures, or recordings. Talk normally when you discuss suspicions.",
                     "When you're done talking and reading your cards, tap Ready to vote. The host can open voting only once everyone is ready.",
                     "Vote in secret. Everyone votes at the same time.",
@@ -2439,8 +2441,8 @@ export default function App() {
           <Header back={() => nav("home")} />
           {v2 && <div className="v2-steps"><b>1 Party</b> · 2 Connect</div>}
           <h1>Make it your party</h1>
-          {v2 && <img className="v2-host" src="/art/v2/moustache-seat.webp" alt=""/>}
           <p className="muted">You’ll host from this phone.</p>
+          {v2 && <img className="v2-host" src="/art/v2/moustache-seat.webp" alt=""/>}
           <form
             className="fill-form"
             onSubmit={(e) => {
@@ -3113,6 +3115,8 @@ export default function App() {
         askLeave,
         openHand: () => setHandOpen(true),
         editClue,
+        board: playersList(true),
+        kickoff: kickoffToggle,
         hostSettings: view.is_host ? (
           <div className="v2-settings">
             {view.phase === "lobby" && (
@@ -3181,6 +3185,7 @@ export default function App() {
           reveal: () => {
             if (document.hidden) return;
             document.documentElement.removeAttribute("data-private-concealed");
+            playSound("reveal");
             revealRound.current = view.round_id;
             setRevealed(true);
           },

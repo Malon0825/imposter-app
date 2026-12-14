@@ -2,7 +2,7 @@ async function sessionScoringSmoke(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -124,7 +124,7 @@ async function sessionScoringSmoke(page) {
     if (v.phase === "lobby") {
       for (const s of natives.slice(1)) await act(s, "ready", true);
       await guest
-        .getByRole("button", { name: "I’m ready", exact: true })
+        .getByRole("button", { name: "I'm ready", exact: true })
         .click();
       // The guest's tap is a request of its own; start only once it lands.
       for (let i = 0; i < 50 && !(await state()).players.every((p) => p.left || p.ready); i++)
@@ -140,7 +140,7 @@ async function sessionScoringSmoke(page) {
     for (const s of natives) await act(s, "topic_vote", [topicId]);
     await guest.getByRole("button", { name: topic.name, exact: true }).click();
     await guest
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
     await waitPhase(page, "roles");
     const views = await Promise.all(natives.map(nativeView));
@@ -184,17 +184,12 @@ async function sessionScoringSmoke(page) {
     const gv = await guestState();
     const name = gv.players.find((p) => p.id === target).name;
     await guest
-      .locator(".ballot-row")
+      .locator("button.v2-seat-box")
       .filter({ has: guest.getByText(name, { exact: true }) })
       .click();
     if (!gv.private_role.imposter)
       await guest
-        .getByRole("button", {
-          name: stake
-            ? new RegExp(`^Bet ${stake} point${stake === 1 ? "" : "s"}`)
-            : /^No bet$/,
-        })
-        .click();
+        .getByRole("radio",{name:String(stake),exact:true}).click();
     let dropped = false;
     if (lostResponse)
       await guest.route("**/guest/action", async (route) => {
@@ -206,7 +201,7 @@ async function sessionScoringSmoke(page) {
       });
     await guest
       .getByRole("button", {
-        name: stake ? `Lock vote · Bet ${stake}` : "Confirm vote",
+        name: stake ? `Lock my vote · Bet ${stake}` : "Lock my vote",
         exact: true,
       })
       .click();
@@ -246,11 +241,11 @@ async function sessionScoringSmoke(page) {
     await page
       .getByRole("heading", { name: "Score night", exact: true })
       .waitFor();
-    await page.getByRole("button", { name: /Session 1 · First to 15/ }).click();
-    await page.getByRole("button", { name: "10 points", exact: true }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "10", exact: true }).click();
     await capture(page, "target");
     await page
-      .getByRole("button", { name: "Save target", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
     for (const name of ["Sam", "Ben"])
       natives.push(
@@ -276,7 +271,7 @@ async function sessionScoringSmoke(page) {
       .getByRole("button", { name: "Join party", exact: true })
       .click();
     await guest
-      .getByRole("button", { name: "I’m ready", exact: true })
+      .getByRole("button", { name: "I'm ready", exact: true })
       .waitFor();
     guestId = await guest.evaluate(
       () =>
@@ -298,23 +293,20 @@ async function sessionScoringSmoke(page) {
               : 0;
         assert(
           (await guest
-            .getByRole("button", { name: "No bet", exact: true })
+            .getByRole("radio", { name: "0", exact: true })
             .getAttribute("aria-pressed")) === "true",
           "Bet failed to reset",
         );
         for (let n = 1; n <= 3; n++)
           assert(
             (await guest
-              .getByRole("button", {
-                name: new RegExp(`^Bet ${n} point${n === 1 ? "" : "s"}`),
-              })
-              .isDisabled()) ===
+              .getByRole("radio",{name:String(n),exact:true}).isDisabled()) ===
               n > mine.points,
             "Affordability mismatch",
           );
         if (civilianReads === 3) {
           await guest
-            .getByRole("button", { name: /^Bet 2 points/ })
+            .getByRole("radio", { name: "2" })
             .click();
           await capture(guest, "bet");
           await guest.setViewportSize({ width: 320, height: 640 });
@@ -327,7 +319,7 @@ async function sessionScoringSmoke(page) {
           .waitFor();
         assert(
           (await guest
-            .getByRole("group", { name: "Escape bet", exact: true })
+            .getByRole("radiogroup", { name: "Bet", exact: true })
             .count()) === 1,
           "The imposter is missing the escape bet",
         );
@@ -377,6 +369,8 @@ async function sessionScoringSmoke(page) {
     );
     await waitPhase(guest, "session_complete");
     await capture(page, "complete");
+    await page.screenshot({path:"output/playwright/v2/28-session-complete-host.png"});
+    await guest.screenshot({path:"output/playwright/v2/28-session-complete.png"});
     await guest.reload();
     await waitPhase(guest, "session_complete");
     assert(

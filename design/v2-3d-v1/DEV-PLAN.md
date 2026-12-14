@@ -1,6 +1,6 @@
 # 2.0 development plan
 
-**Status:** plan for building the 2.0 look (branch `v2`). Done: M0, M1, M2, M3 build (gate pending), M4 build with current art. The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
+**Status:** implementation on `v2` is in review. See [HANDOFF.md](HANDOFF.md) for checks and device work. The target is the Codex mockups in `outputs/screen-mockups/`, briefed in [SCREEN-PROMPTS.md](SCREEN-PROMPTS.md). Game rules are unchanged except the one new feature below, and they live in [MECHANICS.md](../../MECHANICS.md).
 
 ## Decisions
 

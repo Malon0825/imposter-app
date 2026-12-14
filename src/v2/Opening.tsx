@@ -1,3 +1,4 @@
+import { PlayableNudge } from "../cards/Hand";
 // The round's opening on the 2.0 Table (DEV-PLAN.md M4): topic vote, topic
 // chosen, round rule, power-card draw and role reveal.
 import { useState } from "react";
@@ -352,7 +353,8 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
     return (
       <Table players={seats} dim>
         <div className="v2-hud v2-hud-body">
-          <Headline sub={`${view.ready_count} of ${players} ready · hold the seal to see your role`}>Your secret is safe</Headline>
+          <Headline sub={`${view.ready_count} of ${players} ready · hold the seal to see your role`}>Your secret is safe.</Headline>
+          <Actions><PlayableNudge view={view} onOpen={ctx.openHand}/></Actions>
         </div>
       </Table>
     );
@@ -366,6 +368,12 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
           {!r.revealed ? (
             <>
               <h1 className="v2-role-title">For your eyes only</h1>
+              {(view.topic_vote?.leaders.length ?? 0)>1 && <p>Picked from a tie</p>}
+              {view.topic_vote?.counts && <details className="v2-tally">
+                <summary>View topic votes</summary>
+                <ul>{Object.entries(view.topic_vote.counts).sort((a,b)=>b[1]-a[1]).map(([id,n])=>
+                  <li key={id}>{view.catalog.find(t=>t.id===id)?.name} · {n}</li>)}</ul>
+              </details>}
               <div className="v2-card-back">
                 <Art name="card-back-sm" />
               </div>
@@ -387,7 +395,8 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 <Art name={`role-${role}-sm`} className="v2-role-art" />
                 <h1>{cast!.name}</h1>
                 <span className={`v2-ribbon ${side}`}>{side === "imposter" ? "Imposter side" : "Civilian side"}</span>
-                <p>{cast!.power}</p>
+                <p className="role-goal">{castCopy(role,players).goal}</p>
+                <p>{castCopy(role,players).power}</p>
               </motion.div>
               <Actions>
                 <GameButton onClick={r.seeWord}>{mine!.imposter ? "See my hint" : decoyWord ? "See my decoy word" : "See my word"}</GameButton>
@@ -401,6 +410,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 animate={{ y: 0, opacity: 1, rotate: -1.5 }}
                 transition={{ duration: reduced ? 0 : MOTION.roleReveal, ease: MOTION.easeOut }}
               >
+                {role && <h2 className="v2-role-name">{cast!.name}</h2>}
                 {mine && !mine.imposter && mine.definition ? (
                   <div className="v2-old v2-ink-old">
                     <RoleMeaning key={view.round_id} word={mine.clue} definition={mine.definition} label={decoyWord ? "Your decoy word" : undefined} />
@@ -408,7 +418,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 ) : (
                   <>
                     <small>{mine?.imposter ? "You don't know the word. Your hint:" : "Your word"}</small>
-                    <strong>{mine?.clue}</strong>
+                    <strong className="secret-word">{mine?.clue}</strong>
                   </>
                 )}
               </motion.div>

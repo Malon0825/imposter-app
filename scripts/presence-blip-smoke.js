@@ -32,7 +32,7 @@ async function presenceBlipSmoke(page) {
     await guest.getByRole("button", { name: "Continue in browser", exact: true }).click();
     await guest.getByRole("textbox", { name: "Your name", exact: true }).fill("Mia");
     await guest.getByRole("button", { name: "Join party", exact: true }).click();
-    await guest.getByRole("button", { name: "I’m ready", exact: true }).waitFor();
+    await guest.getByRole("button", { name: "I'm ready", exact: true }).waitFor();
 
     const holding = guest.getByRole("heading", { name: "Hold that thought.", exact: true });
     const blip = async (ms) => {
@@ -44,14 +44,14 @@ async function presenceBlipSmoke(page) {
     // A two second blip is ordinary Wi-Fi behaviour on a phone.
     await blip(2000);
     const flipped = await holding.count();
-    await guest.getByRole("button", { name: "I’m ready", exact: true }).waitFor();
+    await guest.getByRole("button", { name: "I'm ready", exact: true }).waitFor();
     assert(flipped === 0, "A two second blip threw the player onto the reconnect screen");
 
     // A sustained outage must still be reported, and must recover on its own.
     await guest.route("**/guest/state", (route) => route.abort("connectionfailed"));
     await holding.waitFor({ timeout: 20000 });
     await guest.unroute("**/guest/state");
-    await guest.getByRole("button", { name: "I’m ready", exact: true }).waitFor({ timeout: 20000 });
+    await guest.getByRole("button", { name: "I'm ready", exact: true }).waitFor({ timeout: 20000 });
     assert(
       (await holding.count()) === 0,
       "The reconnect screen stayed up after the host became reachable again",

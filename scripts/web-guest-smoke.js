@@ -235,7 +235,19 @@ async function smokeBrowserGuests(page) {
         await p.close();
         p = replacement;
       }
+      const readyRequest=p.waitForRequest(req=>req.url().endsWith("/guest/action"));
       await p.getByRole("button", { name: modern ? "I'm ready" : "I’m ready", exact: true }).click();
+      const guestHeaders=await (await readyRequest).allHeaders();
+      delete guestHeaders["content-length"];
+      if(i===1) {
+        assert(!(await p.getByRole("button",{name:/^(Settings|Players|Start the session)$/}).count()),"Guest saw host tools");
+        const response=await context.request.post(origin+"/guest/action",{
+          headers:{...guestHeaders,Origin:origin},
+          data:{kind:"start",round_id:0,id:crypto.randomUUID(),value:null},
+        });
+        const denial=await response.json();
+        assert(response.status()===403 && denial.code==="host_only","Host-only refusal expected, received "+response.status()+" "+denial.code);
+      }
       const roundStart = await meter.read(p);
       guests.push({ page: p, context, session: restored, name, meter, roundStart });
     }
@@ -436,6 +448,7 @@ async function smokeBrowserGuests(page) {
         "human dare turn",
         "final rankings",
         "no external requests",
+        "host controls refused",
         "guest download budgets",
       ],
     };

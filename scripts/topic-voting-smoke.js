@@ -2,7 +2,7 @@ async function topicVotingSmoke(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -63,7 +63,7 @@ async function topicVotingSmoke(page) {
       screen: innerWidth,
     }));
     assert(bounds.width <= bounds.screen + 1, `Horizontal overflow: ${name}`);
-    const primary = page.locator("main .button.primary").last();
+    const primary = page.locator("main .v2-button.primary").last();
     if (await primary.count()) {
       const box = await primary.boundingBox();
       assert(
@@ -112,7 +112,7 @@ async function topicVotingSmoke(page) {
         .getByRole("textbox", { name: "Your name", exact: true })
         .fill(name);
       await p.getByRole("button", { name: "Join party", exact: true }).click();
-      await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+      await p.getByRole("button", { name: "I'm ready", exact: true }).click();
       const saved = await p.evaluate(() =>
         JSON.parse(localStorage.getItem("imposter.web.session.v1")),
       );
@@ -121,16 +121,16 @@ async function topicVotingSmoke(page) {
     for (const s of natives) await act(s, "ready", true);
     await act(host, "start");
     await page
-      .getByRole("heading", { name: "What should we play?", exact: true })
+      .getByRole("heading", { name: "Pick your topics", exact: true })
       .waitFor();
     round = (await call("state", { session_id: host.session_id })).round_id;
     assert(
-      (await page.locator(".topic-tile").count()) === 19,
+      (await page.locator(".v2-fan button").count()) === 19,
       "Opt-in packs silently enabled",
     );
     assert(
       await page
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .isDisabled(),
       "Empty ballot enabled",
     );
@@ -149,7 +149,7 @@ async function topicVotingSmoke(page) {
     await choose(mia, "Music");
     await mia.reload();
     await mia
-      .getByRole("heading", { name: "What should we play?", exact: true })
+      .getByRole("heading", { name: "Pick your topics", exact: true })
       .waitFor();
     assert(
       (await mia
@@ -158,12 +158,12 @@ async function topicVotingSmoke(page) {
       "Draft lost on reload",
     );
     await mia
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
     await choose(ben, "Food");
     await choose(ben, "Animals");
     await ben
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
     await act(natives[0], "topic_vote", ["food", "everyday"]);
     await act(natives[1], "topic_vote", ["food"]);
@@ -172,10 +172,10 @@ async function topicVotingSmoke(page) {
       partial.topic_vote.counts === null && partial.private_role === null,
       "Partial tally or role leaked",
     );
-    await page.getByText("4 of 6 players voted", { exact: true }).waitFor();
+    await page.getByText(/4 of 6 voted/).waitFor();
     await capture("01-ballot");
     await page
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
     await page
       .getByRole("heading", { name: "Your topics are locked", exact: true })
@@ -220,7 +220,7 @@ async function topicVotingSmoke(page) {
         .getByRole("button", { name: "Reveal my role", exact: true })
         .waitFor();
       assert(
-        (await p.locator(".role-title").innerText()) === "For your eyes only.",
+        (await p.locator(".v2-role-title").innerText()) === "For your eyes only",
         "A private role was shown before the reveal tap",
       );
     }
@@ -270,13 +270,13 @@ async function topicVotingSmoke(page) {
         .click();
       await passRoleStage(g.page);
       const imp = await g.page
-        .getByRole("heading", { name: "You are the imposter", exact: true })
+        .getByRole("heading", { name: "Imposter", exact: true })
         .count();
       states.push({
         my_id: g.id,
         private_role: {
           imposter: !!imp,
-          role: (await g.page.locator(".cast-badge").textContent()).trim().toLowerCase(),
+          role: (await g.page.locator(".v2-role-name").textContent()).trim().toLowerCase(),
           clue: await g.page.locator(".secret-word").innerText(),
         },
       });
@@ -324,17 +324,17 @@ async function topicVotingSmoke(page) {
       const target = g.id === imposter ? host.credentials.player_id : imposter;
       const name = selected.players.find((p) => p.id === target).name;
       // Wait for the ballot itself, or the crew check below can run too early.
-      await g.page.locator(".ballot-row, .crew-ballot").first().waitFor();
+      await g.page.locator("button.v2-seat-box").first().waitFor();
       if (await g.page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-        await g.page.getByRole("group", { name: "Your accomplice?" }).locator("button:not([disabled])").first().click();
-        await g.page.getByRole("group", { name: "The decoy?" }).locator("button:not([disabled])").first().click();
+        await g.page.locator("button.v2-seat-box").first().click();
+        await g.page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
       } else {
-        await g.page.locator(".ballot-row").filter({ hasText: name }).click();
-        const sidePick = g.page.getByRole("group", { name: "Who’s the accomplice?" });
-        if (await sidePick.count()) await sidePick.locator("button:not([disabled])").last().click();
+        await g.page.locator("button.v2-seat-box").filter({ hasText: name }).click();
+        const sidePick = g.page.getByRole("tab", { name: "The accomplice" });
+        if (await sidePick.count()) await g.page.locator("button.v2-seat-box").filter({hasNotText:"Your suspect"}).last().click();
       }
       await g.page
-        .getByRole("button", { name: "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .click();
     }
     const result = await waitPhase("results");
@@ -346,12 +346,12 @@ async function topicVotingSmoke(page) {
       await act(host, "skip", v.punishment.turn);
     await act(host, "next");
     await page
-      .getByRole("heading", { name: "What should we play?", exact: true })
+      .getByRole("heading", { name: "Pick your topics", exact: true })
       .waitFor();
     round = (await call("state", { session_id: host.session_id })).round_id;
     assert(
       await page
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .isDisabled(),
       "New round reused selections",
     );
@@ -360,7 +360,7 @@ async function topicVotingSmoke(page) {
     for (const p of [page, ...guests.map((g) => g.page)]) {
       await choose(p, topicName);
       await p
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .click();
     }
     for (const s of natives) await act(s, "topic_vote", [topic]);

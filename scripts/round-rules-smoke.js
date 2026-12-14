@@ -2,7 +2,7 @@ async function roundRulesSmoke(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -93,7 +93,8 @@ async function roundRulesSmoke(page) {
     await button(guest, "Join party").click();
     await guest.getByRole("heading", { name: "Friday night" }).waitFor();
     stage = "enable random rules";
-    await button(page, "Session settings").click();
+    await button(page, "Settings").click();
+    await button(page,"Rules and word deck").click();
     await page.getByRole("switch", { name: "Random round rules" }).click();
     await page
       .getByRole("switch", { name: "Random round rules", checked: true })
@@ -116,7 +117,7 @@ async function roundRulesSmoke(page) {
     let round = 0;
     for (const session of native)
       await act(session, (await snapshot(host)).round_id, "ready", true);
-    await button(guest, "I’m ready").click();
+    await button(guest, "I'm ready").click();
     await capture("01-lobby");
     await act(host, 0, "start");
     for (let attempt = 0; attempt < 240; attempt++) {
@@ -133,7 +134,7 @@ async function roundRulesSmoke(page) {
             name: RULE_NAMES[rule],
             exact: true,
           });
-          await landed.or(page.getByRole("heading", { name: "What should we play?" })).first().waitFor();
+          await landed.or(page.getByRole("heading", { name: "Pick your topics" })).first().waitFor();
           if (await landed.isVisible()) {
             observed.add(rule);
             await capture(variants[rule]);
@@ -148,7 +149,7 @@ async function roundRulesSmoke(page) {
       (await snapshot(host)).round_rule === "sound_only",
       "The round did not settle on Sound Only",
     );
-    await page.getByRole("heading", { name: "What should we play?" }).waitFor();
+    await page.getByRole("heading", { name: "Pick your topics" }).waitFor();
     round = (await snapshot(host)).round_id;
     await guest.reload();
     stage = "resume browser guest and vote on topics";
@@ -164,12 +165,12 @@ async function roundRulesSmoke(page) {
       "Sound Only offered an incompatible topic",
     );
     await button(guest, "Animals").click();
-    await button(guest, "Lock my vote").click();
+    await button(guest, "Lock my votes").click();
     for (const session of native)
       await act(session, round, "topic_vote", ["animals"]);
     await capture("06-sound-topic-vote");
     await capture("06-compact-guest", guest);
-    await button(page, "Lock my vote").click();
+    await button(page, "Lock my votes").click();
     stage = "private cards and performed clues";
     await button(page, "Reveal my role").waitFor();
     const players = [host, ...native];
@@ -179,11 +180,12 @@ async function roundRulesSmoke(page) {
     await passRoleStage(guest);
     const guestImposter =
       (await guest
-        .getByRole("heading", { name: "You are the imposter", exact: true })
+        .getByRole("heading", { name: "Imposter", exact: true })
         .count()) > 0;
     await button(guest, "Hide & ready").click();
     await button(guest, "Mark my turn performed").click();
     await act(native[0], round, "performed", { turn: 1, performed: true });
+    await button(page,"Clue board").click();
     await page
       .locator(".clue-entry")
       .filter({ hasText: "Turn 1: Performed" })
@@ -201,10 +203,13 @@ async function roundRulesSmoke(page) {
     await capture("08-320-reduced-motion");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await button(page, "Pause round").click();
+    await button(page,"Close").click();
+    await button(page,"Settings").click();
+    await button(page, "Pause the round").click();
     stage = "change settings while paused";
     await page.getByRole("heading", { name: "A little pause." }).waitFor();
-    await button(page, "Session settings").click();
+    await button(page, "Settings").click();
+    await button(page,"Round controls").click();
     await page.getByRole("switch", { name: "Random round rules" }).click();
     await page.getByText("Random rules are off from next round.").waitFor();
     assert((await snapshot(host)).paused, "Settings unpaused the round");
@@ -213,15 +218,16 @@ async function roundRulesSmoke(page) {
     await page
       .getByRole("heading", { name: "Who sounds suspicious?" })
       .waitFor();
-    await button(page, "Session settings").click();
+    await button(page, "Settings").click();
+    await button(page,"Round controls").click();
     await page.getByText("Random rules are off from next round.").waitFor();
     await capture("09-off-next-round");
     await button(page, "Done").click();
     stage = "complete the suspicion vote";
-    await button(page, "Another clue turn").click();
+    await button(page, "Add a clue turn").click();
     for (const session of native) await act(session, round, "vote_ready", true);
     await button(guest, "Ready to vote").click();
-    await button(page, "Open voting").click();
+    await button(page, "Open the vote").click();
     const votingView = await snapshot(host);
     const guestId = votingView.players.find((p) => p.name === "Mia").id;
     const imposter = guestImposter
@@ -236,10 +242,10 @@ async function roundRulesSmoke(page) {
       (p) => p.id === (guestImposter ? host.credentials.player_id : imposter),
     );
     await guest
-      .locator(".ballot-row")
+      .locator("button.v2-seat-box")
       .filter({ hasText: guestTarget.name })
       .click();
-    await button(guest, "Confirm vote").click();
+    await button(guest, "Lock my vote").click();
     let finished = null;
     for (let tick = 0; tick < 150 && !finished; tick++) {
       const view = await snapshot(host);
