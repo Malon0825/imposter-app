@@ -84,6 +84,7 @@ import {
   type Who,
 } from "./cards/Round";
 import { Art, BookingPhoto, CardBacks, Mugshot, Stamp, TopicEmblem, Type, cardArt } from "./theme";
+import { Home, LookPicker, Finale } from "./v2/Bookends";
 import { V2Game, V2_PHASES, type V2Ctx } from "./v2/Game";
 import { v2Enabled } from "./v2/flag";
 import {
@@ -747,6 +748,7 @@ export default function App() {
   // OK to open the vote while a clue is still owed.
   const [handOpen, setHandOpen] = useState(false);
   // 2.0 screens (?ui=v2) and their role seal, held to peek.
+  const [selectedLook, setLook] = useState("");
   const [v2] = useState(v2Enabled);
   const [peeking, setPeeking] = useState(false);
   // A new phase is a new screen: the hand closes rather than covering it.
@@ -2005,7 +2007,7 @@ export default function App() {
   const reconnect = () => (
     <>
       <div className="center-stage reconnecting-content">
-        <Art name="a4-reconnecting" className="reconnect-art" />
+        {v2 ? <img className="reconnect-art" alt="" src="/art/v2/kit-ring.webp"/> : <Art name="a4-reconnecting" className="reconnect-art" />}
         <h1>Hold that thought.</h1>
         <p>
           Reconnecting to{" "}
@@ -2236,7 +2238,7 @@ export default function App() {
         <>
           <Header title="Reconnect" back={() => nav("web_join")} />
           <div className="center-stage">
-            <Art name="a2-connected" className="reconnect-art" />
+            {v2 ? <img className="reconnect-art" alt="" src="/art/v2/moustache-seat.webp"/> : <Art name="a2-connected" className="reconnect-art" />}
             <h1>
               {recovery ? "Check with your host." : "Your place is waiting."}
             </h1>
@@ -2293,7 +2295,7 @@ export default function App() {
       return (
         <>
           <Header title="Field guide" back={() => nav(returnPage, -1)} />
-          <Art name="a12-field-guide" className="guide-art" />
+          {v2 ? <img className="guide-art" alt="" src="/art/v2/card-back-sm.webp"/> : <Art name="a12-field-guide" className="guide-art" />}
           <h1>How to play</h1>
           <div className="field-guide">
             {(
@@ -2391,6 +2393,8 @@ export default function App() {
           )}
         </>
       );
+    if (v2 && (page === "home" || (!view && !page)))
+      return <Home host={() => nav("create")} join={() => nav("scan")} help={help} />;
     if (page === "home" || (!view && !page))
       return (
         <>
@@ -2433,7 +2437,9 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("home")} />
+          {v2 && <div className="v2-steps"><b>1 Party</b> · 2 Connect</div>}
           <h1>Make it your party</h1>
+          {v2 && <img className="v2-host" src="/art/v2/moustache-seat.webp" alt=""/>}
           <p className="muted">You’ll host from this phone.</p>
           <form
             className="fill-form"
@@ -2533,12 +2539,13 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("create")} />
+          {v2 && <div className="v2-steps">1 Party · <b>2 Connect</b></div>}
           <h1>
             Keep the party
             <br />
             connected
           </h1>
-          <Art name="a2-connected" className="setup-art" />
+          {v2 ? <img className="setup-art" alt="" src="/art/v2/moustache-seat.webp"/> : <Art name="a2-connected" className="setup-art" />}
           <p className="setup-copy">
             Allow background usage so your party stays connected.
           </p>
@@ -2654,6 +2661,7 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("scan")} />
+          {v2 && <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>}
           <h1>Your invitation</h1>
           <p className="muted">
             Ask the host to copy their invitation and share it with you.
@@ -2695,13 +2703,14 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("scan")} />
+          {v2 && <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>}
           <h1>
             Same room.
             <br />
             Same Wi-Fi.
           </h1>
           <p className="muted">Connect to the host’s router before joining.</p>
-          <Art name="a3-wifi" className="setup-art" />
+          {v2 ? <img className="setup-art" alt="" src="/art/v2/kit-seal.webp"/> : <Art name="a3-wifi" className="setup-art" />}
           <div className="setting-row">
             <Icon name="wifi" size={30} />
             <div>
@@ -2762,6 +2771,7 @@ export default function App() {
       return (
         <>
           <Header back={() => nav(webGuest ? "web_join" : "wifi")} />
+          {v2 && !webGuest && <div className="v2-steps">1 Scan · 2 Wi-Fi · <b>3 You</b></div>}
           <div className="reach-status">
             <span className="success-disc">
               <Icon name="check" />
@@ -2773,6 +2783,10 @@ export default function App() {
               </p>
             </div>
           </div>
+          {v2 ? <>
+            <h1>Pick your look</h1>
+            <LookPicker selected={selectedLook} choose={setLook}/>
+          </> : <>
           <h1>
             What should
             <br />
@@ -2782,6 +2796,7 @@ export default function App() {
             initials={initials(name || "?")}
             label={`${(name.trim() || "?").toUpperCase()} · ${(details?.name || "").toUpperCase()}`}
           />
+          </>}
           <form
             className="fill-form"
             onSubmit={(e) => {
@@ -2791,6 +2806,17 @@ export default function App() {
                 try {
                   const s = await api<SessionData>("join", { invitation, player });
                   preferences.setItem("imposter.name", player);
+                  // Joining succeeded. A race for a look must never trigger a second join.
+                  if (v2 && selectedLook && s.view.phase === "lobby" && !s.view.players.some(p => !p.left && p.look === selectedLook)) {
+                    try {
+                      s.view = await api<View>("action", {
+                        session_id: s.session_id,
+                        action: {id: requestId(), round_id: s.view.round_id, kind: "look", value: selectedLook},
+                      });
+                    } catch {
+                      setError("You have a seat. Pick a free look at the table.");
+                    }
+                  }
                   adopt(s);
                 } catch (error) {
                   if (
@@ -4456,6 +4482,9 @@ export default function App() {
         </>
       );
     }
+    if (v2 && (view.phase === "session_complete" || view.phase === "ended"))
+      return <Finale view={view} story={() => nav("story")} busy={busy} logs={exportLogsButton()}
+        restart={() => send("new_session")} leave={view.phase === "ended" ? () => void execute(close) : askLeave}/>;
     if (["rankings", "session_complete", "ended"].includes(view.phase)) {
       const ended = view.phase === "ended";
       const complete = view.phase === "session_complete";

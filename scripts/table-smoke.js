@@ -98,7 +98,18 @@ async function table(page) {
       await wait("discussion");
       await page.getByText("Who sounds suspicious?").waitFor();
       await capture("15-discussion-host-"+size);
-      if(size===6)rates.push(["discussion",await rate()]);
+      if(size===6){
+        rates.push(["discussion",await rate()]);
+        await page.locator(".v2-seal").hover();
+        await page.mouse.down();
+        await page.locator(".v2-peek").waitFor();
+        await capture("16-role-peek");
+        await page.mouse.up();
+        await page.locator(".v2-peek").waitFor({state:"hidden"});
+        await page.locator("button.v2-tray-tab").click();
+        await capture("17-cards-tray");
+        await page.getByRole("button",{name:"Close your cards"}).click();
+      }
       const open=page.getByRole("button",{name:"Open the vote"});
       if(await open.isEnabled())throw Error("Opened early");
       for(const s of all.slice(1))await act(s,"vote_ready",true);

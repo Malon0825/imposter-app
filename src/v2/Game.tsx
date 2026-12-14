@@ -1,4 +1,5 @@
 import { TimerRing } from "./TimerRing";
+import { LookPicker } from "./Bookends";
 import { CastLineup } from "../full-cast";
 import { Portrait, RoundEnd } from "./RoundEnd";
 import { StandingTags } from "../cards/Results";
@@ -322,6 +323,7 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
 
 function Lobby({ ctx }: { ctx: V2Ctx }) {
   const { view, players, me } = ctx;
+  const [picking, setPicking] = useState(false);
   const notReady = players.filter((p) => !p.ready || !p.connected).length;
   const short = Math.max(0, 3 - players.length);
   const seats = useSeats(ctx, (p) => ({
@@ -340,6 +342,12 @@ function Lobby({ ctx }: { ctx: V2Ctx }) {
       stage={
         <div className="v2-stack">
           <Plaque>First to {view.score_session.target} points</Plaque>
+          <div className="v2-lobby-buttons">
+            <button onClick={() => setPicking(true)}>
+              {me && <img className="v2-portrait" src={"/art/v2/"+me.look+"-portrait.webp"} alt=""/>}My look
+            </button>
+            {view.is_host && <button onClick={ctx.invite}>＋ Invite</button>}
+          </div>
           {view.random_rules && <p className="v2-line">The round rule comes before topic voting.</p>}
         </div>
       }
@@ -371,6 +379,9 @@ function Lobby({ ctx }: { ctx: V2Ctx }) {
           )}
         </Actions>
       </div>
+      <Sheet title="Pick your look" open={picking} onClose={()=>setPicking(false)}>
+        <LookPicker view={view} selected={me?.look ?? ""} choose={look=>{setPicking(false);ctx.send("look",look);}}/>
+      </Sheet>
     </Table>
   );
 }
