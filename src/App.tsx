@@ -1,3 +1,4 @@
+import { isLook } from "./v2/looks";
 import {
   useCallback,
   useEffect,
@@ -134,13 +135,21 @@ function Avatar({
   large = false,
   mine = false,
 }: {
-  player?: Pick<Player, "name" | "id">;
+  player?: Pick<Player, "name" | "id"> & { look?: string };
   large?: boolean;
   mine?: boolean;
 }) {
   const tint = player
     ? [...player.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 3
     : 0;
+  // Everyone has a character look in 2.0: show their portrait, not initials.
+  if (player?.look && isLook(player.look)) {
+    return (
+      <span className={`avatar avatar-look ${large ? "large" : ""}${mine ? " mine" : ""}`}>
+        <img src={`/art/v2/${player.look}-portrait.webp`} alt="" decoding="async" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className={`avatar ${large ? "large" : ""} ${mine ? "mine" : `tint-${tint}`}`}

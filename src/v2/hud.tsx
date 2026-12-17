@@ -11,6 +11,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import "@fontsource/fredoka/600.css";
 import "@fontsource/fredoka/700.css";
 import "./v2.css";
+import "./results.css";
 import { MOTION, usePageVisible } from "../motion";
 import { artUrl, useManifest } from "./art";
 

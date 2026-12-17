@@ -9,10 +9,10 @@ import "./round-score.css";
 type Result = NonNullable<View["result"]>;
 type Outcome = Result["outcomes"][number];
 
-const signed = (points: number) => points < 0 ? `−${-points}` : points > 0 ? `+${points}` : "0";
-const tone = (points: number) => points < 0 ? "negative" : points > 0 ? "positive" : "neutral";
+export const signed = (points: number) => points < 0 ? `−${-points}` : points > 0 ? `+${points}` : "0";
+export const tone = (points: number) => points < 0 ? "negative" : points > 0 ? "positive" : "neutral";
 
-function outcomeText(result: Result, entry: Outcome, role?: CastRole) {
+export function outcomeText(result: Result, entry: Outcome, role?: CastRole) {
   const cast = result.cast;
   const used = (id: string) => entry.score_recap?.lines.some((line) => line.card === id);
   if (role === "imposter" || entry.player_id === result.imposter_id) {
@@ -64,7 +64,7 @@ const sourceIcons: Record<ScoreRecapLine["kind"], string> = {
   adjustment: "info",
 };
 
-function ScoreSlip({ score, nameOf }: { score: ScoreRecap; nameOf: (id: string) => string }) {
+export function ScoreSlip({ score, nameOf }: { score: ScoreRecap; nameOf: (id: string) => string }) {
   return (
     <div className="round-score-slip">
       <dl className="round-score-sources">

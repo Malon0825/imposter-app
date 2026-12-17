@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { BountyNote, CardsReplay } from "../cards/Results";
-import { RoundScores } from "../round-score";
+import { RoomResults } from "./RoomResults";
+import { DrinkOrDare } from "./DrinkOrDare";
+import { signed, tone } from "../round-score";
 import type { Player } from "../types";
-import { Actions, Art, Clipping, GameButton, Headline, KraftSlip } from "./hud";
+import { Actions, Art, GameButton, Headline } from "./hud";
 import { Table } from "./Table";
 import { seatOrder } from "./seats";
 import type { V2Ctx } from "./Game";
@@ -46,31 +48,44 @@ function Results({ctx}: {ctx: V2Ctx}) {
   const mine = result.outcomes.find(o => o.player_id === view.my_id);
   const before = mine?.score_recap?.before ?? result.score.before;
   const change = result.score.after - before;
-  if (!ctx.roomSeen && mine?.outcome) return (
-    <div className="v2-hud v2-hud-body v2-recap">
-      <Headline sub={"Round " + view.round_id}>{ctx.outcome(mine.outcome, result.cast?.my_role).headline}</Headline>
-      <div className="v2-personal">
-        <Art name={"result-" + mine.outcome + "-sm"} />
-        <Clipping>
-          <h2>{change > 0 ? "+" : ""}{change} {Math.abs(change) === 1 ? "point" : "points"}</h2>
-          <p>{before} → {result.score.after} · First to {view.score_session.target}</p>
-          {mine.score_recap?.lines.map((line,i) => <p key={i}><span>{line.label}</span> {line.points>0?"+":""}{line.points}</p>)}
-        </Clipping>
-      </div>
-      <Actions><GameButton onClick={ctx.seeRoom}>See the room</GameButton></Actions>
-    </div>
-  );
-  return (
-    <div className="v2-hud v2-hud-body">
-      <Headline sub={ctx.name(result.imposter_id) + (result.escaped ? " got away" : " caught")}>Round {view.round_id} results</Headline>
-      <div className="v2-book" tabIndex={0}>
-        <div className="v2-paper everyone-results round-results-scores">
-          <RoundScores result={result} players={view.players} viewer={view.my_id} avatar={p=>p && <Portrait player={p}/>} />
-          {!result.accused_id && <p>No one was accused.</p>}
-          <p>Secret word <strong>{result.word}</strong></p>
-          {result.cast?.decoy_word && <p>Decoy word <strong>{result.cast.decoy_word}</strong></p>}
-          {result.definition && <details><summary>Word meaning</summary>{result.definition}</details>}
+  if (!ctx.roomSeen && mine?.outcome) {
+    const role = result.cast?.my_role;
+    // A Detective who missed the Imposter but found the Accomplice still scored.
+    const headline = role === "detective" && mine.outcome === "wrong" && result.cast?.accomplice_caught
+      ? "You found the Accomplice"
+      : ctx.outcome(mine.outcome, role).headline;
+    const mood = change > 0 ? "positive" : change < 0 ? "negative" : "neutral";
+    return (
+      <div className="v2-hud v2-hud-body v2-recap">
+        <Headline sub={"Round " + view.round_id}>{headline}</Headline>
+        <div className="v2-personal">
+          <Art className="pr-art" name={"result-" + mine.outcome + "-sm"} />
+          <div className="pr-slip">
+            <div className="pr-head">
+              <span className={`rr-chip pr-chip ${mood}`}><span>{signed(change)}</span></span>
+              <div>
+                <b>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change)} {Math.abs(change) === 1 ? "point" : "points"}</b>
+                <small>{before} → {result.score.after} · First to {view.score_session.target}</small>
+              </div>
+            </div>
+            {!!mine.score_recap?.lines.length && <dl className="pr-lines">
+              {mine.score_recap.lines.map((line, i) => (
+                <div key={i}><dt>{line.label}</dt><dd className={tone(line.points)}>{signed(line.points)}</dd></div>
+              ))}
+            </dl>}
+          </div>
         </div>
+        <Actions><GameButton onClick={ctx.seeRoom}>See the room</GameButton></Actions>
+      </div>
+    );
+  }
+  return (
+    <div className="v2-hud v2-hud-body v2-room">
+      <Headline sub={"Round " + view.round_id + " results"}>
+        {ctx.name(result.imposter_id)} {result.escaped || result.last_word ? "got away" : "was caught"}
+      </Headline>
+      <div className="v2-room-scroll">
+        <RoomResults view={view} />
         <BountyNote view={view}/>
         <CardsReplay view={view} who={ctx.who}/>
       </div>
@@ -85,43 +100,14 @@ function Results({ctx}: {ctx: V2Ctx}) {
   );
 }
 
-function Choice({ ctx }: { ctx: V2Ctx }) {
-  const {view, busy, send} = ctx;
-  const turn = view.punishment!;
-  const mine = turn.player_id === view.my_id;
-  const recipient = ctx.players.find(p=>p.id===turn.player_id);
-  const giver = ctx.players.find(p=>p.id===turn.giver_id);
-  const canSwap = ctx.players.some(p=>p.connected && p.id!==turn.player_id && p.id!==turn.giver_id);
-  return <div className="v2-hud v2-hud-body">
-    <Headline sub={"Turn " + turn.turn + " of " + turn.total}>Drink or Dare</Headline>
-    <div className="v2-turn">
-      {recipient && <Portrait player={recipient}/>}
-      {turn.choice === "dare" && giver && <Portrait player={giver}/>}
-      <KraftSlip>{!turn.choice ? mine ? "Your choice" : ctx.name(turn.player_id)+" is choosing"
-        : turn.choice === "drink" ? ctx.name(turn.player_id)+" chose Drink"
-        : giver?.connected ? giver.name+" gives "+ctx.name(turn.player_id)+" a dare." : "Waiting for the dare giver"}</KraftSlip>
-    </div>
-    <Actions>
-      {!turn.choice && mine && <div className="v2-choices">
-        {(["drink","dare"] as const).map(choice=><button key={choice} disabled={busy} onClick={()=>send("choice",choice)}>
-          <Art name={"prop-"+choice+"-sm"}/>{choice==="drink"?"Drink":"Dare"}
-        </button>)}
-      </div>}
-      {mine && turn.choice && <GameButton disabled={busy} onClick={()=>send("done")}>Done</GameButton>}
-      <div className="v2-tools">
-        {view.is_host && turn.choice === "dare" && canSwap && <GameButton variant="secondary" disabled={busy} onClick={()=>send("reassign",turn.turn)}>Swap giver</GameButton>}
-        {(mine || view.is_host) && <GameButton variant="secondary" disabled={busy} onClick={()=>send("skip",turn.turn)}>Skip</GameButton>}
-      </div>
-    </Actions>
-  </div>;
-}
-
 export function RoundEnd({ctx}: {ctx: V2Ctx}) {
   const {view}=ctx;
   const seats=seatOrder(ctx.players,view.my_id).filter(p=>p.id!==view.my_id);
-  return <Table players={seats} dim={view.phase==="last_word"}>
+  // The room's results and Drink or Dare sit over a dimmed table.
+  const dim = view.phase==="last_word" || view.phase==="punishment" || (view.phase==="results" && (ctx.roomSeen || !view.result?.outcomes.some(o=>o.player_id===view.my_id && o.outcome)));
+  return <Table players={seats} dim={dim}>
     {view.phase==="last_word" ? <LastWord ctx={ctx}/> :
-      view.phase==="punishment" ? <Choice ctx={ctx}/> :
+      view.phase==="punishment" ? <DrinkOrDare ctx={ctx}/> :
       view.phase==="rankings" ? <div className="v2-hud v2-hud-body">
         <Headline>The standings</Headline>
         <Actions><p className="v2-line">Tap the trophy to see the scores.</p></Actions>

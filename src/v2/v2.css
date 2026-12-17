@@ -1488,3 +1488,7 @@ button.v2-seat-box {
 .v2-tag b, .v2-tag small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-scene.crowded .v2-seat-tag .v2-tag { max-width: min(16vw, 72px); padding: 3px 4px; }
 .v2-scene.crowded .v2-seat-tag .v2-tag b { font-size: 12.5px; }
+/* Character portraits in the shared avatar (card plays, Wanted, notes). */
+.avatar.avatar-look { overflow: hidden; background: radial-gradient(circle at 50% 35%, #5a4127, #2a1b10); box-shadow: 0 0 0 2px #c99a52, 0 2px 4px rgba(0,0,0,.45); }
+.avatar.avatar-look img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.avatar.avatar-look.mine { box-shadow: 0 0 0 2px #d4f25a, 0 2px 4px rgba(0,0,0,.45); }
