@@ -173,3 +173,59 @@ export function seatUrl(i) {
   const { session_id, credentials } = table[i];
   return `http://seat${i}.localhost:${location.port}/playtest-seat.html#` + new URLSearchParams({ session: JSON.stringify({ session_id, credentials }), sound: "off" });
 }
+
+// ---- audits (run in a player's tab) ----
+const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+const lum = ([r, g, b]) => {
+  const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+/** Text whose contrast with its nearest solid background is under `min`. */
+export function contrast(min = 4) {
+  const out = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = new Set();
+  while (walker.nextNode()) {
+    const t = walker.currentNode;
+    const el = t.parentElement;
+    if (!t.textContent.trim() || !el || seen.has(el)) continue;
+    seen.add(el);
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    let opacity = 1;
+    let bg = null;
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      opacity *= +s.opacity;
+      const c = rgb(s.backgroundColor);
+      if (s.backgroundImage !== "none" && !(c[3] === undefined || c[3] > 0.8)) { bg = "image"; break; }
+      if (c.length >= 3 && (c[3] === undefined || c[3] > 0.8)) { bg = c; break; }
+      if (s.backgroundImage !== "none") { bg = "image"; break; }
+    }
+    if (!Array.isArray(bg)) continue;
+    const fg = rgb(cs.color);
+    const k = ratio(fg.slice(0, 3), bg.slice(0, 3)) * (opacity < 1 ? opacity : 1) * (fg[3] !== undefined ? fg[3] : 1);
+    if (k < min) out.push(`${k.toFixed(2)} "${t.textContent.trim().slice(0, 30)}" ${cs.color} on ${bg.join(",")} <${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)}>`);
+  }
+  return out;
+}
+/** Elements wider than the screen, or poking past its edges. */
+export function overflow() {
+  const out = [];
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`page scrolls sideways: ${document.documentElement.scrollWidth}`);
+  document.querySelectorAll("button, p, h1, h2, b, span, li").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || getComputedStyle(el).visibility === "hidden") return;
+    if (r.left < -1 || r.right > innerWidth + 1) {
+      if (el.closest("[data-scroll-x], .v2-drawer:not([data-open]), .v2-backdrop, .v2-seats, .v2-room-bg")) return;
+      out.push(`${Math.round(r.left)}..${Math.round(r.right)} <${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)}> "${(el.textContent || "").trim().slice(0, 20)}"`);
+    }
+  });
+  return out.slice(0, 20);
+}

@@ -792,7 +792,11 @@ impl Game {
         let scores: BTreeMap<String, i32> = self.players.iter().filter(|p| !p.left).map(|p| (p.id.clone(), p.points)).collect();
         let leaders = cards::leaders(&scores);
         let underdogs = cards::underdogs(&scores, self.target_score, self.cards.rounds + 1);
-        json!({"leaders": leaders, "underdogs": underdogs, "bounty": (!leaders.is_empty()).then(|| self.cards.bounty.current(&leaders))})
+        // How the comeback works this session, so Standings can explain it:
+        // the gap behind the top score, and scored rounds until it starts.
+        let starts_in = cards::UNDERDOG_FROM_ROUND.saturating_sub(self.cards.rounds + 1);
+        json!({"leaders": leaders, "underdogs": underdogs, "bounty": (!leaders.is_empty()).then(|| self.cards.bounty.current(&leaders)),
+               "gap": cards::underdog_gap(self.target_score), "starts_in": starts_in})
     }
 
     /// What this phone sees of power cards. Hands, odds and private reads go

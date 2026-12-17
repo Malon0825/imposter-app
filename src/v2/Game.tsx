@@ -313,6 +313,7 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
   return (
     <>
       <p className="v2-line">First to {ctx.view.score_session.target} points</p>
+      <ComebackNote ctx={ctx} />
       <div className="v2-podium" aria-hidden="true">
         {[sorted[1],sorted[0],sorted[2]].map(p=>p && <Art key={p.id} name={p.look+"-portrait"} alt={p.name}/>)}
       </div>
@@ -330,6 +331,21 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
         })}
       </ol>
     </>
+  );
+}
+
+/** What makes an Underdog, from the host's numbers (MECHANICS.md §7). */
+function ComebackNote({ ctx }: { ctx: V2Ctx }) {
+  const s = ctx.view.cards?.on ? ctx.view.cards.standing : null;
+  if (!s || s.gap == null) return null;
+  const now = (s.starts_in ?? 0) === 0;
+  return (
+    <p className="v2-comeback">
+      <b>{now ? "Underdogs" : "Underdogs start in round 3"}</b>
+      {now
+        ? ` are ${s.gap} or more points behind the leader: free draws, bets up to 3 and +1 on a winning bet.`
+        : `: anyone ${s.gap} or more points behind the leader.`}
+    </p>
   );
 }
 
@@ -535,7 +551,9 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   // Ballot cards ride with the vote; they are chosen in a sheet, not on the felt.
   const ballotCards = !!view.cards?.active && view.cards.mine.hand.some((h) => h.playable && card(h.id)?.windows.includes("ballot"));
   const topPayout = view.betting.top_payout ?? 3;
-  const win = (stake: number) => (stake === 3 ? topPayout : stake);
+  // An Underdog's winning bet pays +1 more (MECHANICS.md §7).
+  const underdog = !!view.cards?.active && view.cards.underdogs.includes(view.my_id);
+  const win = (stake: number) => (stake === 3 ? topPayout : stake) + (underdog ? 1 : 0);
   const betTitle = role ? CAST[role].bet : view.private_role?.imposter ? "Bet on your escape" : "Confidence bet";
   const ready = crew ? !!ballot.accomplice && !!ballot.decoy : detective ? !!ballot.vote && !!ballot.accomplice : !!ballot.vote;
   const locked = !!view.my_vote;
@@ -624,6 +642,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
                       ? `${betTitle}: win +${win(ballot.bet)}, lose −${ballot.bet}`
                       : `${betTitle} · optional`}
                 </p>
+                {underdog && <p className="v2-line v2-underdog-line">Underdog: bet up to 3, +1 on a win</p>}
               </>
             )}
           </div>

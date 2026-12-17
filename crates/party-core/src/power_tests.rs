@@ -534,6 +534,27 @@ fn card_awards_land_in_the_score_breakdown() {
 }
 
 #[test]
+fn standings_explain_when_underdogs_start_and_how_far_behind() {
+    let mut g = party();
+    let host = g.host.clone();
+    let gap = cards::underdog_gap(g.target_score);
+    let view = g.view(&host);
+    assert_eq!(view["cards"]["standing"]["gap"], json!(gap));
+    assert_eq!(view["cards"]["standing"]["starts_in"], json!(2), "no rounds scored: two to go");
+    g.cards.rounds = 1;
+    assert_eq!(g.view(&host)["cards"]["standing"]["starts_in"], json!(1));
+    g.cards.rounds = 2;
+    let ids: Vec<String> = g.players.iter().map(|p| p.id.clone()).collect();
+    for (i, p) in g.players.iter_mut().enumerate() {
+        p.points = if i == 0 { gap + 1 } else { 1 };
+    }
+    let view = g.view(&host);
+    assert_eq!(view["cards"]["standing"]["starts_in"], json!(0), "the next round is round 3");
+    let under = view["cards"]["standing"]["underdogs"].as_array().unwrap().len();
+    assert_eq!(under, ids.len() - 1, "everyone a gap behind the leader is an Underdog");
+}
+
+#[test]
 fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     let mut g = party();
     let imp = to_roles(&mut g);
