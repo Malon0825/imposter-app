@@ -537,8 +537,8 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
 @media (max-height: 780px) {
   .rr-case { padding: 10px 12px 10px; gap: 6px 12px; }
   .rr-mug { width: 60px; height: 70px; padding: 3px; }
-  .rr-mug-stamp { left: 18px; bottom: -12px; }
-  .rr-mug-stamp .v2-stamp { font-size: 15px; }
+  .rr-mug-stamp { left: -6px; bottom: -10px; }
+  .rr-mug-stamp .v2-stamp { font-size: 14px; padding: 1px 6px; }
   .rr-imp { font-size: 20px; }
   .rr-words { margin-top: 8px; }
   .rr-tag { padding: 4px 10px 4px 22px; }
@@ -547,3 +547,45 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
   .rr-row details > summary, .rr-line { min-height: 58px; padding-block: 6px; }
 }
 .v2 .pc-wanted .stamp.pc-wanted-bounty { color: #9e2416 !important; border-color: currentColor; }
+
+/* ---------- Who's disconnected (over the Table) ---------- */
+.v2-connection .player-connection-notice { margin: 4px 0 0; padding: 8px 12px; color: #f6ecd6; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
+.v2-connection .player-connection-notice ul { gap: 4px 8px; }
+.v2-connection .player-connection-notice li {
+  align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(242, 207, 134, 0.35);
+}
+.v2-connection .player-connection-notice li::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e0715a; box-shadow: 0 0 6px rgba(224, 113, 90, 0.8);
+}
+.v2-connection .player-connection-notice strong { color: #fff4dc; font-weight: 700; }
+.v2-connection .player-connection-notice li span { color: #f0d9b0; font-size: 12.5px; }
+.v2-connection .connection-wait { color: #eadfc6; }
+.v2-connection .connection-wait .inline-link { color: var(--brass-hi); }
+
+/* ---------- Your cards tray ---------- */
+.v2-tray { background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 30%), #3b2418 url(/art/v2/kit-leather.webp) center top / 320px auto; }
+.v2-tray-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 7px; padding: 0 5px;
+  border-radius: 10px; font: 700 12px/1 var(--font-display); color: #1d2408; background: var(--lime); vertical-align: 1px;
+}
+.v2-tray-empty { align-self: center; margin-top: -6px; font: 500 13px/1.3 var(--font-body); color: #e9d6b2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.v2-tray-tab.nudge {
+  color: #1d2408; background: var(--lime);
+  box-shadow: inset 0 0 0 1.5px #6c8a1c, 0 0 14px rgba(212, 242, 90, 0.7), 0 3px 6px rgba(0, 0, 0, 0.5);
+  animation: v2-nudge 1.6s ease-in-out infinite;
+}
+.v2-tray-tab.nudge .v2-tray-count { background: #1d2408; color: var(--lime); }
+.v2-tray-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #1d2408; vertical-align: 1px; }
+@keyframes v2-nudge { 50% { box-shadow: inset 0 0 0 1.5px #6c8a1c, 0 0 24px rgba(212, 242, 90, 0.95), 0 3px 6px rgba(0, 0, 0, 0.5); } }
+@media (prefers-reduced-motion: reduce) { .v2-tray-tab.nudge { animation: none; } }
+/* A label with a second line (discussion: the topic). */
+.v2-topbar-label:has(.v2-topbar-sub), .v2-topbar-label:has(.v2-topbar-sub) .v2-roster-button { display: block; -webkit-line-clamp: unset; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-topbar-sub { display: block; overflow: hidden; text-overflow: ellipsis; font: 600 12px/1.2 var(--font-body); color: var(--brass-hi); letter-spacing: 0.02em; }
+@media (max-width: 359px) {
+  .v2-topbar { gap: 4px; padding-inline: 10px; }
+  .v2-ring { width: 36px; height: 36px; }
+  .v2-ring::after { inset: -4px; }
+  .v2-ring svg { width: 18px; height: 18px; }
+  .v2-seal { width: 42px; height: 42px; }
+}

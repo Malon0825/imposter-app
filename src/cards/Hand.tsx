@@ -73,7 +73,7 @@ export function HandSheet({
     if (step.kind === "list")
       return (
         <>
-          <Type>Case · {me}’s cards</Type>
+          <Type>Your cards</Type>
           <div className="pc-hand-head">
             {role && <span className="pc-role-line">Your role this round: <b>{ROLE_NAME[role]}</b></span>}
             <span className="pc-pill gold">Golden {c.mine.golden_chance}%</span>

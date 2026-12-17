@@ -14,7 +14,6 @@ import type { CastRole, Player, RoundOutcome, View } from "../types";
 import { CAST, baitDecoy } from "../full-cast";
 import { ROUND_RULES } from "../round-rules";
 import { BallotCardSlot, ballotCardReady, ColdFeet, PlaysStrip, PublicNotes, type BallotCard, type Who } from "../cards/Round";
-import { PlayableNudge } from "../cards/Hand";
 import { card } from "../cards/catalog";
 import {
   Actions,
@@ -134,11 +133,11 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const endLabels: Record<string,string> = {
     last_word: "Last Word", results: "Results", punishment: "Drink or Dare", rankings: "Standings",
   };
-  const label = endLabels[view.phase] ? round + " · " + endLabels[view.phase] :
+  const label: ReactNode = endLabels[view.phase] ? round + " · " + endLabels[view.phase] :
     view.phase === "lobby"
       ? `${view.name} · ${ctx.players.length} of 12`
       : view.phase === "discussion"
-        ? [round, topic, `Turn ${view.clue_turn || 1}`].filter(Boolean).join(" · ")
+        ? <>{round} · Turn {view.clue_turn || 1}{topic && <small className="v2-topbar-sub">{topic}</small>}</>
         : view.phase === "voting"
           ? `${round} · Voting`
           : view.phase === "result_reveal"
@@ -276,14 +275,19 @@ function useSeats(ctx: V2Ctx, tag: (p: Player, order: number) => Partial<TablePl
   return others.map((p, i) => ({ id: p.id, name: p.name, look: p.look, ...tag(p, i) }));
 }
 
-function YourCards({ ctx }: { ctx: V2Ctx }) {
+function YourCards({ ctx, nudge = false }: { ctx: V2Ctx; nudge?: boolean }) {
   const hand = ctx.view.cards?.mine.hand ?? [];
+  // Cards that play now, outside the ballot (those ride with the vote).
+  const playable = nudge && hand.some((h) => h.playable && !card(h.id)?.windows.includes("ballot"));
   if (!ctx.view.cards?.active) return null;
   return (
     <CardsTray
       open={false}
       onOpenChange={(open) => open && ctx.openHand()}
-      peek={hand.slice(0, 3).map((h) => <span key={h.id} style={{backgroundImage:"url(/art/v2/card-back-sm.webp)",backgroundSize:"cover"}} className={`v2-card-top${h.playable ? " playable" : ""}`} />)}
+      count={hand.length}
+      nudge={playable}
+      peek={hand.length ? hand.slice(0, 3).map((h) => <span key={h.id} style={{backgroundImage:"url(/art/v2/card-back-sm.webp)",backgroundSize:"cover"}} className={`v2-card-top${h.playable ? " playable" : ""}`} />)
+        : <span className="v2-tray-empty">No cards yet. Draw one before a round.</span>}
     >
       {null}
     </CardsTray>
@@ -497,11 +501,14 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
         <Headline sub={<>{sub} · <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button></>}>Who sounds suspicious?</Headline>
         <Actions tray={!!view.cards?.active}>
           <div className="v2-old v2-notes">
-            <PlayableNudge view={view} onOpen={ctx.openHand} />
             <PlaysStrip view={view} who={ctx.who} />
             <PublicNotes view={view} who={ctx.who} />
           </div>
-          {waiting.length > 0 && <p className="v2-line v2-wait" role="status">Not ready to vote: {waiting.map((id,i)=><span key={id}>{i>0?", ":""}<b>{ctx.name(id)}</b></span>)}</p>}
+          {waiting.length > 0 && <p className="v2-line v2-wait" role="status">
+            {/* A long list would push the felt off a small phone; the tags show who is ready. */}
+            {waiting.length > 3 ? <>Not ready to vote: <b>{waiting.length} players</b></> :
+              <>Not ready to vote: {waiting.map((id,i)=><span key={id}>{i>0?", ":""}<b>{ctx.name(id)}</b></span>)}</>}
+          </p>}
           {view.is_host ? (
             <>
               {ctx.confirmOpenVote && owed.length > 0 && (
@@ -531,7 +538,7 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
           )}
         </Actions>
       </div>
-      <YourCards ctx={ctx} />
+      <YourCards ctx={ctx} nudge />
     </Table>
   );
 }

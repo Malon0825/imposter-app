@@ -242,7 +242,7 @@ export function PowerCardsSwitch({ view, send, busy }: { view: View; send: (k: s
     <div className="round-settings-toggle kickoff-toggle pc-switch">
       <span>
         <strong>Power cards</strong>
-        <small>{enough ? "Draw, hold and play cards. From next round." : "Needs 6 or more players."}</small>
+        <small>{!enough ? "Needs 6 or more players." : view.phase === "lobby" ? "Draw, hold and play cards." : "Draw, hold and play cards. From next round."}</small>
       </span>
       <button type="button" className="rule-switch" role="switch" aria-label="Power cards" aria-checked={on} disabled={busy} onClick={() => send("power_cards", !on)} />
     </div>

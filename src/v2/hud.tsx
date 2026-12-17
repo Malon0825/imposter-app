@@ -283,11 +283,17 @@ export function CardsTray({
   open,
   onOpenChange,
   peek,
+  count,
+  nudge = false,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   peek?: ReactNode;
+  /** Cards held, shown on the tab. */
+  count?: number;
+  /** A card can be played now: the tab glows and says so. */
+  nudge?: boolean;
   children: ReactNode;
 }) {
   const start = useRef<number | null>(null);
@@ -306,8 +312,10 @@ export function CardsTray({
         if (moved > 40) onOpenChange(false);
       }}
     >
-      <button type="button" className="v2-tray-tab" aria-expanded={open} onClick={() => onOpenChange(!open)}>
-        Your cards
+      <button type="button" className={`v2-tray-tab${nudge ? " nudge" : ""}`} aria-expanded={open} onClick={() => onOpenChange(!open)}
+        aria-label={nudge ? "Your cards. You can play a card now" : undefined}>
+        {nudge && <span className="v2-tray-dot" aria-hidden="true" />}
+        {nudge ? "Play a card" : "Your cards"}{count ? <span className="v2-tray-count">{count}</span> : null}
       </button>
       <div className="v2-tray-peek" aria-hidden={open}>
         {peek}
