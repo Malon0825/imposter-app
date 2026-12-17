@@ -660,7 +660,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
       <div className="v2-hud v2-hud-body">
         <Headline sub={<>
           {locked ? "Waiting for the other votes" : `${progress} · tap a face`}
-          {" · "}
+          {" "}
           {/* The Clue board link lives in the headline while voting: lower on the
               felt it collides with tips and card buttons, higher with the far row's tags. */}
           <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button>
