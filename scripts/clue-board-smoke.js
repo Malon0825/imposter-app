@@ -229,6 +229,11 @@ async function clueBoardSmoke(page) {
     await page
       .getByRole("button", { name: "Edit my clue for turn 2", exact: true })
       .click();
+    // Measure the sheet once its slide-in has settled, not mid-spring.
+    await page.waitForFunction(() => {
+      const sheet = document.querySelector(".clue-editor");
+      return sheet && getComputedStyle(sheet).transform === "none";
+    });
     await capture(page, "editor");
     const keyboardBounds = await page.evaluate(() => {
       const viewport = window.visualViewport;
