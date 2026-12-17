@@ -747,7 +747,7 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
           <div className="v2-verdict">
             {figure && <img className="v2-verdict-figure" src={figure} alt={imposter?.name ?? ""} />}
             <Clipping>
-              <h2>
+              <h2 className={ctx.name(verdict.imposter_id).length > 12 ? "long" : undefined}>
                 {verdict.tied ? "A tie. " : ""}
                 {ctx.name(verdict.imposter_id)} {verdict.escaped ? "got away" : "was caught"}
               </h2>

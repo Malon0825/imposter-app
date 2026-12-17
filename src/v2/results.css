@@ -744,3 +744,13 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 99%);
   mask-image: linear-gradient(180deg, #000 78%, transparent 99%);
 }
+
+/* Verdict: the figure, the clipping and the result always fit one screen. */
+.v2 .v2-verdict { gap: 12px; }
+.v2 .v2-verdict-figure { width: auto; max-width: min(78%, 340px); max-height: 40dvh; object-fit: contain; }
+.v2 .v2-verdict .v2-clipping h2 { font-size: clamp(30px, 11vw, 44px); }
+.v2 .v2-verdict .v2-clipping h2.long { font-size: clamp(26px, 8.6vw, 38px); }
+@media (max-height: 700px) {
+  .v2 .v2-verdict-figure { max-height: 34dvh; margin-bottom: -36px; }
+  .v2 .v2-verdict .v2-clipping { padding: 14px 16px 16px; }
+}
