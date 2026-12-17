@@ -1463,3 +1463,28 @@ button.v2-seat-box {
   -webkit-line-clamp: 2; overflow: hidden; text-align: left;
 }
 @media (max-width: 359px) { .v2-topbar-label { font-size: 13px; line-height: 1.15; } }
+
+/* ---------- Picking a player (voting) ----------
+   Taps on the painted figures are hit-tested per pixel (Table.tsx figureAt),
+   so the seat boxes only place the name tags; each tag is also a button. */
+.v2-seat-box, .v2-scene .v2-seat-box, .v2-scene.crowded .v2-seat.v2-seat-box:is(.near,.far) { clip-path: none; pointer-events: none; }
+.v2-seats.picking .v2-seat.tappable { cursor: pointer; }
+.v2-tag-button {
+  pointer-events: auto; background: none; border: 0; font: inherit; color: inherit; cursor: pointer;
+  /* A 44px target round a small tag. */
+  padding: 10px 6px; margin: -10px -6px; display: block; -webkit-tap-highlight-color: transparent;
+}
+.v2-tag-button:disabled { cursor: default; }
+.v2-tag-button:active .v2-tag { transform: scale(0.94); }
+.v2-tag-button .v2-tag { transition: transform 120ms ease, box-shadow 160ms ease; }
+.v2-seat.picked .v2-pose { filter: drop-shadow(0 0 2px #fff4d2) drop-shadow(0 0 9px rgba(255, 214, 120, 0.85)); }
+@media (prefers-reduced-motion: reduce) { .v2-tag-button .v2-tag { transition: none; } }
+/* fitScene nudges a tag sideways to keep it on screen. */
+.v2-seat-tag, .v2-seat.far .v2-seat-tag { transform: translateX(calc(-50% + var(--nudge, 0px))); }
+/* Voting: a little air between the near row's tags and the pick tabs. */
+.screen-voting .v2-stage { padding-top: 22px; }
+/* Long names end in an ellipsis inside the tag instead of spilling out. */
+.v2-tag > span { min-width: 0; overflow: hidden; }
+.v2-tag b, .v2-tag small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-scene.crowded .v2-seat-tag .v2-tag { max-width: min(16vw, 72px); padding: 3px 4px; }
+.v2-scene.crowded .v2-seat-tag .v2-tag b { font-size: 12.5px; }

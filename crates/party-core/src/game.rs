@@ -1133,6 +1133,17 @@ impl Game {
                         p.points = points as i32;
                     }
                 }
+                // Per-player points and scored card rounds, to stage the comeback.
+                if let Some(scores) = action.value.get("scores").and_then(Value::as_object) {
+                    for p in &mut self.players {
+                        if let Some(n) = scores.get(&p.id).and_then(Value::as_i64) {
+                            p.points = n as i32;
+                        }
+                    }
+                }
+                if let Some(rounds) = action.value.get("rounds").and_then(Value::as_u64) {
+                    self.cards.rounds = rounds as u32;
+                }
                 if let Some(give) = action.value.get("give").and_then(Value::as_object) {
                     for (id, ids) in give {
                         for card in ids.as_array().into_iter().flatten().filter_map(Value::as_str) {

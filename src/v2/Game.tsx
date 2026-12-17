@@ -179,7 +179,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
     ) : view.phase === "topic_results" || view.phase === "topic_chosen" ? (
       <TopicChosen ctx={ctx} />
     ) : view.phase === "discussion" ? (
-      <Discussion ctx={ctx} />
+      <Discussion ctx={ctx} onBoard={() => setBoard(true)} />
     ) : view.phase === "voting" ? (
       <Voting ctx={ctx} onBoard={() => setBoard(true)} />
     ) : (
@@ -202,8 +202,6 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
         {peek && <RolePeek ctx={ctx} />}
       </div>
       {["discussion","voting"].includes(view.phase) && <>
-        {/* In voting the link sits in the headline (see Voting), clear of the far row's name tags. */}
-        {view.phase === "discussion" && <button className="v2-board-link" onClick={()=>setBoard(true)}>Clue board</button>}
         <Drawer title="Clue board" open={board} onClose={()=>setBoard(false)}><div onClick={e=>{if((e.target as HTMLElement).closest(".clue-edit")) setBoard(false);}}>{ctx.board}</div></Drawer>
       </>}
       <Drawer open={standings} title="Standings" onClose={() => setStandings(false)}
@@ -404,7 +402,7 @@ function Lobby({ ctx }: { ctx: V2Ctx }) {
 
 /* ---------- Discussion ---------- */
 
-function Discussion({ ctx }: { ctx: V2Ctx }) {
+function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   const { view } = ctx;
   const order = view.speaking_order ?? [];
   const turn = view.clue_turn || 1;
@@ -479,7 +477,8 @@ function Discussion({ ctx }: { ctx: V2Ctx }) {
       }
     >
       <div className="v2-hud v2-hud-body">
-        <Headline sub={sub}>Who sounds suspicious?</Headline>
+        {/* The Clue board link lives in the headline, clear of every seat tag. */}
+        <Headline sub={<>{sub} · <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button></>}>Who sounds suspicious?</Headline>
         <Actions tray={!!view.cards?.active}>
           <div className="v2-old v2-notes">
             <PlayableNudge view={view} onOpen={ctx.openHand} />
