@@ -83,14 +83,14 @@ async function fullCastSmoke(hostPage) {
       await button(hostTab, "Open the vote").click();
       for (const [index, page] of pages.entries()) {
         const role = roles[index];
-        await page.locator("button.v2-seat-box").first().waitFor();
+        await page.locator("button.v2-tag-button").first().waitFor();
         if (await page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-          await page.locator("button.v2-seat-box").first().click();
-          await page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+          await page.locator("button.v2-tag-button").first().click();
+          await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         } else {
-          await page.locator("button.v2-seat-box:not([disabled])").first().click();
+          await page.locator("button.v2-tag-button:not([disabled])").first().click();
           if (role === "Detective")
-            await page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+            await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         }
         if (index === 0) await capture(page, `${size}-${role.toLowerCase()}-ballot`);
         await button(page, "Lock my vote").click();
@@ -100,7 +100,7 @@ async function fullCastSmoke(hostPage) {
       await Promise.all(pages.map((page) => page.locator(".v2-recap").waitFor({ timeout: 15000 })));
       await capture(pages.at(-1), `${size}-${roles.at(-1).toLowerCase()}-personal`);
       await button(hostTab, "See the room").click();
-      await hostTab.locator(".everyone-results").waitFor({ timeout: 20000 });
+      await hostTab.locator(".rr").waitFor({ timeout: 20000 });
       await capture(hostTab, `${size}-results`);
       const view = await call("state", { session_id: host.session_id });
       assert(view.phase === "results" && Object.keys(view.result.cast.roles).length === size, `Results at ${size}`);

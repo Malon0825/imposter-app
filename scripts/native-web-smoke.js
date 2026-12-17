@@ -117,7 +117,7 @@ async function smokeInstalledHost(page) {
   for (const g of guests) {
     const target = g.id === imposter ? info.host : imposter;
     const name = voting.players.find((p) => p.id === target).name;
-    await g.page.locator("button.v2-seat-box").filter({ hasText: name }).click();
+    await g.page.locator("button.v2-tag-button").filter({ hasText: name }).click();
     await g.page
       .getByRole("button", { name: "Lock my vote", exact: true })
       .click();

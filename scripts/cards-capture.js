@@ -182,13 +182,13 @@ async function cardsCapture(hostPage) {
       // Ballot: Pocket Veto with a pick; Cold Feet then a bet change.
       const ballot = async (i, target) => {
         const p = pages[i];
-        await p.locator("button.v2-seat-box").first().waitFor();
+        await p.locator("button.v2-tag-button").first().waitFor();
         if (await p.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-          await p.locator("button.v2-seat-box").first().click();
-          await p.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+          await p.locator("button.v2-tag-button").first().click();
+          await p.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         } else {
-          await p.locator("button.v2-seat-box").filter({ hasText: target }).click();
-          if (views[i].private_role?.role === "detective") await p.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+          await p.locator("button.v2-tag-button").filter({ hasText: target }).click();
+          if (views[i].private_role?.role === "detective") await p.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         }
       };
       await ballot(d, names[imp]);

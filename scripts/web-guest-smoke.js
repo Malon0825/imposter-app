@@ -321,7 +321,7 @@ async function smokeBrowserGuests(page) {
           : imposter;
       const targetName = publicView.players.find((p) => p.id === target).name;
       await guest.page
-        .locator("button.v2-seat-box")
+        .locator("button.v2-tag-button")
         .filter({ hasText: targetName })
         .click();
       await guest.page

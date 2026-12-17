@@ -278,7 +278,7 @@ async function checkPrivateCardRecall(page) {
     for (const [i, player] of players.entries()) {
       const p = player.page,
         target = at(i + step);
-      await p.locator("button.v2-seat-box").filter({ hasText: target.name }).click();
+      await p.locator("button.v2-tag-button").filter({ hasText: target.name }).click();
       await open(p);
       await reveal(p);
       assert(
@@ -288,7 +288,7 @@ async function checkPrivateCardRecall(page) {
       await close(p);
       assert(
         (await p
-          .locator("button.v2-seat-box")
+          .locator("button.v2-tag-button")
           .filter({ hasText: target.name })
           .getAttribute("aria-pressed")) === "true",
         "Card recall cleared the selected vote",
@@ -336,7 +336,7 @@ async function checkPrivateCardRecall(page) {
       if (await room.count()) await room.click();
       await player.page.getByText("Word meaning", { exact: true }).click();
       assert(
-        (await player.page.locator(".everyone-results details[open]").filter({hasText:"Word meaning"}).evaluate(node=>node.lastChild.textContent.trim())) === expectedDefinition,
+        (await player.page.locator(".rr details[open]").filter({hasText:"Word meaning"}).evaluate(node=>node.lastChild.textContent.trim())) === expectedDefinition,
         "Results did not show the same definition to every player",
       );
     }

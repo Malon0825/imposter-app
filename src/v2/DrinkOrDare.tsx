@@ -2,7 +2,7 @@
 // felt; everyone else watches them under the lamp. After the choice the
 // chosen card turns over for the whole table: a drink, or the dare giver
 // facing the player they dare.
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { play } from "../sound";
 import type { Player } from "../types";
 import type { V2Ctx } from "./Game";
@@ -16,6 +16,7 @@ const COPY = {
 
 function DDCard({ kind, onPick, disabled, i, big = false }: { kind: "drink" | "dare"; onPick?: () => void; disabled?: boolean; i: number; big?: boolean }) {
   const c = COPY[kind];
+  const lineId = useId();
   const face = (
     <>
       <span className="dd-window" aria-hidden="true">
@@ -24,13 +25,13 @@ function DDCard({ kind, onPick, disabled, i, big = false }: { kind: "drink" | "d
       <Art className="dd-frame" name={c.frame} />
       <span className="dd-text">
         <b>{c.name}</b>
-        <small>{c.line}</small>
+        <small id={lineId}>{c.line}</small>
       </span>
     </>
   );
   const style = { "--i": i } as CSSProperties;
   return onPick ? (
-    <button type="button" className={`dd-card dd-${kind}`} style={style} disabled={disabled} onClick={onPick} aria-label={`${c.name}. ${c.line}`}>
+    <button type="button" className={`dd-card dd-${kind}`} style={style} disabled={disabled} onClick={onPick} aria-label={c.name} aria-describedby={lineId}>
       {face}
     </button>
   ) : (

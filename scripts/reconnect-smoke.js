@@ -292,18 +292,18 @@ async function checkReconnect(page) {
     await act(native, "vote_ready", true);
     for (const p of [guest, observer]) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
-    await observer.locator("button.v2-seat-box").filter({ hasText: "Sam" }).click();
+    await observer.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await observer
       .getByRole("button", { name: "Lock my vote", exact: true })
       .click();
     await observer
       .getByRole("heading", { name: "Your vote is locked", exact: true })
       .waitFor();
-    await page.locator("button.v2-seat-box").filter({ hasText: "Sam" }).click();
+    await page.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await page
       .locator(".v2-scene")
       .evaluate((el) => el.setAttribute("data-connection-check", "ballot"));
-    await guest.locator("button.v2-seat-box").filter({ hasText: "Sam" }).click();
+    await guest.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await guest
       .getByRole("button", { name: "Lock my vote", exact: true })
       .click();
@@ -327,7 +327,7 @@ async function checkReconnect(page) {
     );
     assert(
       (await page
-        .locator("button.v2-seat-box")
+        .locator("button.v2-tag-button")
         .filter({ hasText: "Sam" })
         .getAttribute("aria-pressed")) === "true",
       "Disconnect cleared the selected vote",

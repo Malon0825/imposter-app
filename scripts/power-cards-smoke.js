@@ -173,9 +173,9 @@ async function powerCardsSmoke(hostPage) {
 
     // Ballot window: Cold Feet rides with the vote, then the bet changes once.
     const cold = pages[coldIdx];
-    await cold.locator("button.v2-seat-box").filter({ hasText: names[imposterIndex] }).click();
+    await cold.locator("button.v2-tag-button").filter({ hasText: names[imposterIndex] }).click();
     if (views[coldIdx].private_role?.role === "detective")
-      await cold.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+      await cold.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
     await cold.getByRole("radio", { name: "1", exact:true }).click();
     await button(cold,"Add a card to your vote").click();
     await cold.locator(".pc-ballot-slot").getByRole("img", { name: "Cold Feet, common" }).first().click();
@@ -196,14 +196,14 @@ async function powerCardsSmoke(hostPage) {
     for (const [i, page] of pages.entries()) {
       if (i === coldIdx) continue;
       const v = views[i];
-      await page.locator("button.v2-seat-box").first().waitFor();
+      await page.locator("button.v2-tag-button").first().waitFor();
       if (await page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-        await page.locator("button.v2-seat-box").first().click();
-        await page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+        await page.locator("button.v2-tag-button").first().click();
+        await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
       } else {
-        await page.locator("button.v2-seat-box").filter({ hasText: names[imposterIndex] }).click();
+        await page.locator("button.v2-tag-button").filter({ hasText: names[imposterIndex] }).click();
         if (v.private_role?.role === "detective")
-          await page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+          await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
       }
       await page.getByRole("button", { name: /^Lock my vote/ }).click();
     }
@@ -214,7 +214,7 @@ async function powerCardsSmoke(hostPage) {
     await button(imp, word).click();
     await Promise.all(pages.map((page) => page.locator(".v2-recap").waitFor({ timeout: 20000 })));
     const settled = await call("state", { session_id: sessions[imposterIndex].session_id });
-    await imp.locator(".v2-personal, .everyone-results").first().waitFor({ timeout: 20000 });
+    await imp.locator(".v2-personal, .rr").first().waitFor({ timeout: 20000 });
     const result = await call("state", { session_id: sessions[imposterIndex].session_id });
     assert(result.result.score.base > 0, "a right Last Word scores the Imposter as escaped");
     checks.push("Last Word");
@@ -230,7 +230,7 @@ async function powerCardsSmoke(hostPage) {
     await button(hostTab, "See the room").click();
     const reviewer = imposterIndex === 0 ? pages[1] : hostTab;
     if (reviewer !== hostTab) await button(reviewer, "See the room").click();
-    const recap = reviewer.locator(".round-results-scores");
+    const recap = reviewer.locator(".rr");
     const playerRow = (name) => recap.locator("details").filter({ has: reviewer.getByText(name, { exact: true }) });
     const imposterEvidence = playerRow(names[imposterIndex]);
     await imposterEvidence.locator("summary").press("Enter");

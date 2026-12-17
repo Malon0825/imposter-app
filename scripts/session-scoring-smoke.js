@@ -184,7 +184,7 @@ async function sessionScoringSmoke(page) {
     const gv = await guestState();
     const name = gv.players.find((p) => p.id === target).name;
     await guest
-      .locator("button.v2-seat-box")
+      .locator("button.v2-tag-button")
       .filter({ has: guest.getByText(name, { exact: true }) })
       .click();
     if (!gv.private_role.imposter)

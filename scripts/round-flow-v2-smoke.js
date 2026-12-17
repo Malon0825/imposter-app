@@ -117,7 +117,7 @@ async function roundFlowSmoke(hostPage) {
     assert(await imposter.page.getByRole("radio", { name: "1", exact:true }).isDisabled(), "Zero-balance escape bet was enabled");
     await capture(imposter.page, "imposter-ballot");
     const pick = async (player, target) => {
-      await player.page.locator("button.v2-seat-box").filter({ hasText: target.name }).click();
+      await player.page.locator("button.v2-tag-button").filter({ hasText: target.name }).click();
       await button(player.page, "Lock my vote").click();
     };
     // Count three distinct targets. The imposter's ballot would break the tie if counted.
@@ -144,20 +144,20 @@ async function roundFlowSmoke(hostPage) {
     for (const player of players) {
       await player.page.bringToFront();
       await button(player.page, "See the room").click();
-      await player.page.locator(".everyone-results").waitFor();
+      await player.page.locator(".rr").waitFor();
     }
     await hostPage.bringToFront();
-    await hostPage.getByText("No one was accused.", { exact: true }).first().waitFor();
+    await hostPage.getByText(/^No one was accused\.?$/).first().waitFor();
     await capture(hostPage, "tie-verdict");
     await button(hostPage, "Continue").waitFor();
     const result = (await state()).result;
     assert(result.escaped && !result.accused_id, "Dummy vote broke the civilian tie");
     assert(result.outcomes.length === players.length, "Everyone's results left a player out");
-    const ownOutcome = async (player) => (await player.page.locator(".round-score-person.is-me .round-score-outcome").innerText()).trim();
+    const ownOutcome = async (player) => (await player.page.locator(".rr-row.me .rr-out").innerText()).trim();
     assert((await ownOutcome(civilians[0])) === "Voted for the Imposter", "The correct civilian's row was wrong");
     assert((await ownOutcome(imposter)) === "Escaped the room’s vote", "The imposter's row was wrong");
     assert(
-      (await hostPage.locator(".everyone-results .round-score-row").count()) === players.length,
+      (await hostPage.locator(".rr-list > .rr-row").count()) === players.length,
       "Everyone's results did not list the whole room",
     );
     await capture(imposter.page, "escape-recap");
@@ -171,8 +171,8 @@ async function roundFlowSmoke(hostPage) {
       const view = await state();
       if (view.phase !== "punishment") break;
       const recipient = players.find((player) => player.id === view.punishment.player_id);
-      await button(recipient.page, "Skip").click();
-      await button(recipient.page, "Skip").waitFor({ state: "hidden" });
+      await button(recipient.page, "Skip my turn").click();
+      await button(recipient.page, "Skip my turn").waitFor({ state: "hidden" });
     }
     await button(hostPage, "Next round").waitFor();
     await capture(hostPage, "rankings");

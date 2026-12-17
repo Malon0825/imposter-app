@@ -242,7 +242,7 @@ async function roundRulesSmoke(page) {
       (p) => p.id === (guestImposter ? host.credentials.player_id : imposter),
     );
     await guest
-      .locator("button.v2-seat-box")
+      .locator("button.v2-tag-button")
       .filter({ hasText: guestTarget.name })
       .click();
     await button(guest, "Lock my vote").click();

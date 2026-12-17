@@ -133,7 +133,7 @@ async function table(page) {
       for(const s of all.slice(1))await act(s,"vote_ready",true);
       await open.click();
       await wait("voting");
-      await page.locator("button.v2-seat-box").first().waitFor();
+      await page.locator("button.v2-tag-button").first().waitFor();
       await capture("18-voting-"+size);
       for(const [i,s] of all.entries()){
         const role=views[i].private_role;
@@ -148,7 +148,7 @@ async function table(page) {
       const result=await wait("results");
       if(result.result.escaped!==escape)throw Error("Wrong verdict");
       await page.getByRole("button",{name:"See the room"}).click();
-      await page.locator(".round-score-list").waitFor();
+      await page.locator(".rr-list").waitFor();
       await capture("22-results-host-"+size);
       await page.getByRole("button",{name:"Report a rule violation"}).click();
       await capture("23-reports");
@@ -160,7 +160,7 @@ async function table(page) {
         await page.getByText("Drink or Dare",{exact:true}).first().waitFor();
         await capture("24-drink-or-dare-host");
         const actor=all.find(s=>s.credentials.player_id===v.punishment.player_id);
-        if(n===0)await showGuest(actor,"24-drink-or-dare",".v2-choices");
+        if(n===0)await showGuest(actor,"24-drink-or-dare",".dd-pair");
         await act(actor,"choice","dare");
         await page.getByRole("button",{name:"Swap giver"}).waitFor();
         await capture("24-drink-or-dare-dare");

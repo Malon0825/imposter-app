@@ -324,14 +324,14 @@ async function topicVotingSmoke(page) {
       const target = g.id === imposter ? host.credentials.player_id : imposter;
       const name = selected.players.find((p) => p.id === target).name;
       // Wait for the ballot itself, or the crew check below can run too early.
-      await g.page.locator("button.v2-seat-box").first().waitFor();
+      await g.page.locator("button.v2-tag-button").first().waitFor();
       if (await g.page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-        await g.page.locator("button.v2-seat-box").first().click();
-        await g.page.locator("button.v2-seat-box").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
+        await g.page.locator("button.v2-tag-button").first().click();
+        await g.page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
       } else {
-        await g.page.locator("button.v2-seat-box").filter({ hasText: name }).click();
+        await g.page.locator("button.v2-tag-button").filter({ hasText: name }).click();
         const sidePick = g.page.getByRole("tab", { name: "The accomplice" });
-        if (await sidePick.count()) await g.page.locator("button.v2-seat-box").filter({hasNotText:"Your suspect"}).last().click();
+        if (await sidePick.count()) await g.page.locator("button.v2-tag-button").filter({hasNotText:"Your suspect"}).last().click();
       }
       await g.page
         .getByRole("button", { name: "Lock my vote", exact: true })

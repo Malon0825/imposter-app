@@ -117,10 +117,10 @@ async function revampCapture(hostPage) {
     }
     await Promise.all(pages.map((page) => page.locator(".personal-stage").waitFor({ timeout: 15000 })));
     await capture(hostTab, "30-personal", 200);
-    await hostTab.locator(".everyone-results, .your-result").first().waitFor({ timeout: 15000 }).catch(() => {});
+    await hostTab.locator(".rr, .your-result").first().waitFor({ timeout: 15000 }).catch(() => {});
     await capture(hostTab, "31-your-result");
     await button(hostTab, "See the room").click().catch(() => {});
-    await hostTab.locator(".everyone-results").waitFor({ timeout: 20000 });
+    await hostTab.locator(".rr").waitFor({ timeout: 20000 });
     await capture(hostTab, "32-room");
 
     // A guest files a complaint, then Drink or Dare runs until the standings.

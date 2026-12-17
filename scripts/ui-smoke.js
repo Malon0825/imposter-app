@@ -206,11 +206,11 @@ async function smokeGame(page) {
         });
       }
       if (turn === 0) {
-        const text = (await actor.locator(".v2-turn").innerText()).replace(
+        const text = (await actor.locator(".v2-headline").first().innerText()).replace(
           /\s+/g,
           " ",
         );
-        if (!text.includes(" gives ") || !text.includes(" a dare."))
+        if (!text.includes(" gives ") || !text.includes(" a dare"))
           throw Error("Missing dare giver");
         if (await actor.locator("textarea").count())
           throw Error("App should not collect dare content");
@@ -236,9 +236,9 @@ async function smokeGame(page) {
     // A background tab polls slowly; bring it up so the reveal arrives in time.
     await p.bringToFront();
     const see = p.getByRole("button", { name: "See the room", exact: true });
-    await see.or(p.locator(".everyone-results")).first().waitFor({ timeout: 15000 });
+    await see.or(p.locator(".rr")).first().waitFor({ timeout: 15000 });
     if (await see.count()) await see.click();
-    await p.locator(".everyone-results").waitFor({ timeout: 15000 });
+    await p.locator(".rr").waitFor({ timeout: 15000 });
   };
   const imp = await readRoles(1);
   await page.waitForTimeout(1200);
@@ -255,7 +255,7 @@ async function smokeGame(page) {
   votes[other] = wrong;
   for (let i = 0; i < 4; i++) {
     const p = pages[i];
-    await p.locator("button.v2-seat-box").filter({ hasText: names[votes[i]] }).click();
+    await p.locator("button.v2-tag-button").filter({ hasText: names[votes[i]] }).click();
     if (i === 0) {
       await p.waitForTimeout(1200);
       await p.screenshot({ path: "output/playwright/ballot.png" });
@@ -276,7 +276,7 @@ async function smokeGame(page) {
     await seeTheRoom(pages[i]);
     const id = settled.players.find((pl) => pl.name === names[i]).id;
     const delta = settled.result.outcomes.find((o) => o.player_id === id).delta;
-    const text = (await pages[i].locator(".round-score-person.is-me .round-score-delta > span:last-child").innerText()).trim();
+    const text = (await pages[i].locator(".rr-row.me .rr-chip > span").innerText()).trim();
     const expected = delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "0";
     if (text !== expected)
       throw Error(`Wrong points for ${names[i]} (${roles[i]}): ${text}, host says ${delta}`);
@@ -304,7 +304,7 @@ async function smokeGame(page) {
   tie[imp2] = civilians[0];
   for (let i = 0; i < 4; i++) {
     const p = pages[i];
-    await p.locator("button.v2-seat-box").filter({ hasText: names[tie[i]] }).click();
+    await p.locator("button.v2-tag-button").filter({ hasText: names[tie[i]] }).click();
     await p.getByRole("button", { name: "Lock my vote", exact: true }).click();
   }
   // The deduction lands on the reported player's own result, before the room.
@@ -319,13 +319,13 @@ async function smokeGame(page) {
   await page.screenshot({ path: "output/playwright/report-deduction.png" });
   for (let i = 1; i < 4; i++) {
     await pages[i].bringToFront();
-    await pages[i].locator(".v2-personal, .everyone-results").first().waitFor({ timeout: 15000 });
+    await pages[i].locator(".v2-personal, .rr").first().waitFor({ timeout: 15000 });
     if (await deduction(pages[i]).count())
       throw Error("A player below the report majority received a deduction");
   }
   for (const p of pages) await seeTheRoom(p);
   await page
-    .getByText("No one was accused.", { exact: true })
+    .getByText(/^No one was accused\.?$/)
     .first()
     .waitFor({ timeout: 15000 });
   await page.waitForTimeout(1200);

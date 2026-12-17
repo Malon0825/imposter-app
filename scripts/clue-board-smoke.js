@@ -322,7 +322,7 @@ async function clueBoardSmoke(page) {
     await act(native, "vote", host.credentials.player_id);
     for (const [i, p] of guests.entries()) {
       await p
-        .locator("button.v2-seat-box")
+        .locator("button.v2-tag-button")
         .filter({ hasText: i === 0 ? "Sam" : "Alex" })
         .click();
       await p
