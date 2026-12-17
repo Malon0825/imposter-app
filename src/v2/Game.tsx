@@ -741,7 +741,7 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
             <Clipping>
               <h2>
                 {verdict.tied ? "A tie. " : ""}
-                {ctx.name(verdict.imposter_id)} {verdict.escaped ? "got away" : "caught"}
+                {ctx.name(verdict.imposter_id)} {verdict.escaped ? "got away" : "was caught"}
               </h2>
               <div className="v2-verdict-row">
                 <span>Imposter</span>

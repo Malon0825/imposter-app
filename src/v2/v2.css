@@ -1492,3 +1492,11 @@ button.v2-seat-box {
 .avatar.avatar-look { overflow: hidden; background: radial-gradient(circle at 50% 35%, #5a4127, #2a1b10); box-shadow: 0 0 0 2px #c99a52, 0 2px 4px rgba(0,0,0,.45); }
 .avatar.avatar-look img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
 .avatar.avatar-look.mine { box-shadow: 0 0 0 2px #d4f25a, 0 2px 4px rgba(0,0,0,.45); }
+/* On a crowded table the speaking order rides on the tag's corner, so the
+   name keeps the whole tag. */
+.v2-scene.crowded .v2-seat-tag .v2-tag { position: relative; overflow: visible; }
+.v2-scene.crowded .v2-seat-tag .v2-order {
+  position: absolute; left: -7px; top: -8px; width: 17px; height: 17px; font-size: 11px;
+  box-shadow: 0 0 0 1.5px #241509, 0 1px 3px rgba(0,0,0,.6);
+}
+.v2-scene.crowded .v2-seat-tag .v2-tag:has(.v2-order) { padding-left: 9px; }

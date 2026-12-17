@@ -139,7 +139,7 @@ export function DrinkOrDare({ ctx }: { ctx: V2Ctx }) {
               Swap giver
             </GameButton>
           )}
-          {(mine || view.is_host) && (
+          {((mine && !turn.choice) || (view.is_host && !mine)) && (
             <button type="button" className="dd-skip" disabled={busy} onClick={() => send("skip", turn.turn)}>
               {mine ? "Skip my turn" : `Skip ${name}'s turn`}
             </button>

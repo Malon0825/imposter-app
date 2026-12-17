@@ -113,13 +113,13 @@ const OUTCOME_HEADLINE: Record<RoundOutcome, string> = {
 };
 const outcomeHeadline = (o: RoundOutcome, role?: CastRole | null, bait?: boolean) =>
   role === "accomplice" && o === "caught"
-    ? "Your imposter was caught"
+    ? "Your Imposter was caught"
     : role === "accomplice" && o === "spotted"
       ? "The Detective spotted you"
       : role === "decoy" && o === "spotted"
         ? bait
           ? "The room convicted you"
-          : "The imposter spotted you"
+          : "The Imposter spotted you"
         : OUTCOME_HEADLINE[o];
 const OUTCOME_STAMP: Record<RoundOutcome, string> = {
   correct: "Correct",
