@@ -1480,7 +1480,7 @@ button.v2-seat-box {
 .v2-seat.picked .v2-pose { filter: drop-shadow(0 0 2px #fff4d2) drop-shadow(0 0 9px rgba(255, 214, 120, 0.85)); }
 @media (prefers-reduced-motion: reduce) { .v2-tag-button .v2-tag { transition: none; } }
 /* fitScene nudges a tag sideways to keep it on screen. */
-.v2-seat-tag, .v2-seat.far .v2-seat-tag { transform: translateX(calc(-50% + var(--nudge, 0px))); }
+.v2-seat-tag, .v2-seat.far .v2-seat-tag { transform: translate(calc(-50% + var(--nudge, 0px)), var(--drop, 0px)); }
 /* Voting: a little air between the near row's tags and the pick tabs. */
 .screen-voting .v2-stage { padding-top: 22px; }
 /* Long names end in an ellipsis inside the tag instead of spilling out. */

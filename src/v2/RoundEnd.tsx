@@ -3,6 +3,7 @@ import { BountyNote, CardsReplay } from "../cards/Results";
 import { RoomResults } from "./RoomResults";
 import { DrinkOrDare } from "./DrinkOrDare";
 import { signed, tone } from "../round-score";
+import { card } from "../cards/catalog";
 import type { Player } from "../types";
 import { Actions, Art, GameButton, Headline } from "./hud";
 import { Table } from "./Table";
@@ -28,6 +29,7 @@ function LastWord({ ctx }: { ctx: V2Ctx }) {
     <div className="v2-hud v2-hud-body">
       {chance && ctx.me && <Art className="v2-spotlight" name={ctx.me.look+"-caught"} alt={ctx.me.name}/>}
       <Headline sub={chance ? "Caught. Name the real word." : "Someone has one last chance. Results in a moment."}>Last Word</Headline>
+      {!chance && <div className="v2-lw-wait" aria-hidden="true"><Art name="card-last-word" /></div>}
       {chance && <>
         <TimerRing remaining={left} total={20000} />
         <Actions>
@@ -70,7 +72,7 @@ function Results({ctx}: {ctx: V2Ctx}) {
             </div>
             {!!mine.score_recap?.lines.length && <dl className="pr-lines">
               {mine.score_recap.lines.map((line, i) => (
-                <div key={i}><dt>{line.label}</dt><dd className={tone(line.points)}>{signed(line.points)}</dd></div>
+                <div key={i}><dt>{(line.card && card(line.card)?.name) || line.label || line.card}</dt><dd className={tone(line.points)}>{signed(line.points)}</dd></div>
               ))}
             </dl>}
           </div>

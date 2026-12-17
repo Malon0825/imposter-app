@@ -152,7 +152,8 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   // The seal holds your role once you have seen it and readied.
   const seal = view.private_role && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
   const screen = ctx.paused ? (
-    <Table players={ctx.players.filter(p => p.id !== view.my_id)} dim>
+    <Table players={ctx.players.filter(p => p.id !== view.my_id)} dim
+      stage={<div className="v2-pause"><span className="v2-pause-plaque"><Art name="kit-plaque" /><b>Paused</b></span></div>}>
       <div className="v2-hud v2-hud-body">
         <Headline sub={view.pause_reason}>A little pause.</Headline>
         <Actions>
@@ -454,7 +455,7 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   }));
   // Your own clue is on your editable slip, not repeated here.
   const slips = ctx.players
-    .filter((p) => !(rule === "classic" && p.id === view.my_id))
+    .filter((p) => !(!nonverbal && p.id === view.my_id))
     .map((p) => ({ p, c: latest(p.id) }))
     .filter(({ c }) => c);
   const mine = (view.clues ?? []).find((c) => c.player_id === view.my_id && c.turn === turn);
@@ -478,7 +479,7 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
               {p.name}: {c!.text}
             </KraftSlip>
           ))}
-          {rule === "classic" && !view.paused && (
+          {!nonverbal && !view.paused && (
             <button type="button" className="v2-slip v2-slip-button" aria-label={(mine?"Edit my clue for turn ":"Add clue for turn ")+turn} disabled={ctx.busy} onClick={() => ctx.editClue(turn)}>
               {mine ? `You: ${mine.text}` : `Your clue for turn ${turn}…`}
             </button>

@@ -45,7 +45,7 @@ function Spot({ player, label }: { player?: Player; label: string }) {
     <figure className="dd-spot">
       <span className="dd-spot-frame">{player && <Portrait player={player} />}</span>
       <figcaption>
-        <b>{player?.name ?? "Player"}</b>
+        <b className={(player?.name.length ?? 0) > 9 ? "long" : undefined}>{player?.name ?? "Player"}</b>
         <small>{label}</small>
       </figcaption>
     </figure>

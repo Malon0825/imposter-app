@@ -1367,7 +1367,7 @@ export default function App() {
                   </button>
                 )}
               {showClues && view?.phase === "discussion" &&
-                (!view?.round_rule || view.round_rule === "classic") &&
+                view?.round_rule !== "act_it" && view?.round_rule !== "sound_only" &&
                 p.id === view?.my_id &&
                 !view.clues?.some(
                   (c) => c.player_id === p.id && c.turn === view.clue_turn,

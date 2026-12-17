@@ -171,11 +171,26 @@ function fitScene(scene: HTMLDivElement | null) {
   if (!scene) return;
   const box = scene.getBoundingClientRect();
   const pad = 4;
+  // Text the HUD draws over the top of the scene (headline, round rule).
+  const body = scene.parentElement?.querySelector<HTMLElement>(".v2-hud-body");
+  const heads = body
+    ? (Array.from(body.children) as HTMLElement[])
+        .filter((c) => !c.classList.contains("v2-actions"))
+        .map((c) => c.getBoundingClientRect())
+        .filter((r) => r.height > 0 && r.bottom < box.top + box.height * 0.45)
+    : [];
   scene.querySelectorAll<HTMLElement>(".v2-seat-tag").forEach((t) => {
     t.style.setProperty("--nudge", "0px");
+    t.style.setProperty("--drop", "0px");
     const r = t.getBoundingClientRect();
     const dx = r.left < box.left + pad ? box.left + pad - r.left : r.right > box.right - pad ? box.right - pad - r.right : 0;
     if (dx) t.style.setProperty("--nudge", `${Math.round(dx)}px`);
+    let dy = 0;
+    for (const h of heads) {
+      if (r.right + dx < h.left || r.left + dx > h.right) continue;
+      dy = Math.max(dy, h.bottom + 2 - r.top);
+    }
+    if (dy > 0) t.style.setProperty("--drop", `${Math.round(Math.min(dy, 18))}px`);
   });
   const stage = scene.querySelector<HTMLElement>(".v2-stage");
   const actions = scene.parentElement?.querySelector<HTMLElement>(".v2-hud-body .v2-actions");
