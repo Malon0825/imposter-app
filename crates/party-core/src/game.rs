@@ -1767,6 +1767,7 @@ impl Game {
         // else's waits for the recap.
         let verdict = (reveal.as_ref().is_some_and(|v| v["stage"] == "verdict")).then(|| json!({
             "imposter_id":self.round.imposter,"escaped":escaped,"tied":self.round.accused.is_none(),
+            "last_word":self.round.cards.last_word_right,
             "my_outcome":outcome(actor),"my_delta":delta(actor),"my_role":role_of(actor),
             "my_round_delta":self.round.scores.get(actor).map(|s| s.after - s.before - s.draw_cost)
         }));

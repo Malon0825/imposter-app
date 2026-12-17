@@ -499,7 +499,7 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     >
       <div className="v2-hud v2-hud-body">
         {/* The Clue board link lives in the headline, clear of every seat tag. */}
-        <Headline sub={<>{sub} · <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button></>}>Who sounds suspicious?</Headline>
+        <Headline sub={<>{sub} <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button></>}>Who sounds suspicious?</Headline>
         <Actions tray={!!view.cards?.active}>
           <div className="v2-old v2-notes">
             <PlaysStrip view={view} who={ctx.who} />
@@ -753,8 +753,15 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
               </h2>
               <div className="v2-verdict-row">
                 <span>Imposter</span>
-                <Stamp tone={verdict.escaped ? "brass" : "red"}>{verdict.escaped ? "ESCAPED" : "GUILTY"}</Stamp>
+                <Stamp tone={verdict.escaped || verdict.last_word ? "brass" : "red"}>
+                  {verdict.escaped ? "ESCAPED" : verdict.last_word ? "SAVED" : "GUILTY"}
+                </Stamp>
               </div>
+              {verdict.last_word != null && (
+                <p className="v2-line v2-ink">
+                  {verdict.last_word ? "Saved by Last Word: they named the real word." : "Last Word missed the real word."}
+                </p>
+              )}
               {verdict.tied && <p className="v2-line v2-ink">No one was accused.</p>}
             </Clipping>
             {result && (

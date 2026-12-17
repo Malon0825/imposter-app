@@ -575,6 +575,9 @@ fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     assert!(g.round.scores[&imp].base > 0, "scored as if they escaped");
     assert!(!g.round.queue.contains(&imp));
     assert!(g.cards.hands[&imp].is_empty(), "Last Word is spent");
+    let at = g.round.reveal_at.unwrap();
+    g.advance_reveals(at);
+    assert_eq!(g.view(&host)["verdict"]["last_word"], json!(true), "the verdict says the Imposter was saved");
 }
 
 #[test]

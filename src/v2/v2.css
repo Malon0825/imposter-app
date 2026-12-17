@@ -1500,3 +1500,14 @@ button.v2-seat-box {
   box-shadow: 0 0 0 1.5px #241509, 0 1px 3px rgba(0,0,0,.6);
 }
 .v2-scene.crowded .v2-seat-tag .v2-tag:has(.v2-order) { padding-left: 9px; }
+/* Narrow phones: the order badge rides the corner on every table, so a
+   four-letter name never loses letters to it. */
+@media (max-width: 420px) {
+  .v2-seat-tag .v2-tag { position: relative; overflow: visible; max-width: min(24vw, 96px); }
+  .v2-seat-tag .v2-order {
+    position: absolute; left: -7px; top: -8px; width: 17px; height: 17px; font-size: 11px;
+    box-shadow: 0 0 0 1.5px #241509, 0 1px 3px rgba(0,0,0,.6);
+  }
+  .v2-seat-tag .v2-tag:has(.v2-order) { padding-left: 9px; }
+  .v2-scene.crowded .v2-seat-tag .v2-tag { max-width: min(16vw, 72px); }
+}

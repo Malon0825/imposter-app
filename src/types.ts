@@ -61,6 +61,8 @@ export interface RoundVerdict {
   imposter_id: string;
   escaped: boolean;
   tied: boolean;
+  /** The caught Imposter's Last Word: true if they named the real word. */
+  last_word?: boolean | null;
   /** The viewer's own result; everyone else's opens with the recap. */
   my_outcome?: RoundOutcome | null;
   my_delta?: number | null;

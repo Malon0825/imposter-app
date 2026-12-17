@@ -2823,7 +2823,7 @@ export default function App() {
           </MotionSheet>
         )}
         {skipRule !== null && canSkipRound && view && (
-          <MotionSheet key="skip-round" labelledBy="skip-round-title" busy={busy} onDismiss={() => setSkipRule(null)}>
+          <MotionSheet key="skip-round" className="v2-walnut" labelledBy="skip-round-title" busy={busy} onDismiss={() => setSkipRule(null)}>
             <button className="sheet-close icon-button" aria-label="Cancel skip" disabled={busy} onClick={() => setSkipRule(null)}><Icon name="x" /></button>
             <h2 id="skip-round-title">Skip this round?</h2>
             <p className="muted">Everyone keeps their points.</p>
@@ -2840,9 +2840,9 @@ export default function App() {
         {reportOpen && view?.phase === "results" && view.reporting && (
           <MotionSheet key="report-round" className="complaint-sheet v2-report" labelledBy="report-round-title" busy={busy} onDismiss={() => setReportOpen(false)}>
             <button className="sheet-close icon-button" aria-label="Close report" disabled={busy} onClick={() => setReportOpen(false)}><Icon name="x" /></button>
-            <p>More than half the table must report the same player for them to lose a point after the next completed round.</p>
             <h2 id="report-round-title">Report a rule violation</h2>
             <p className="muted">Select one or more players.</p>
+            <p className="report-sheet-note">More than half the table must report the same player for them to lose a point after the next completed round.</p>
             <div className="report-sheet-list" role="group" aria-label="Players to report">
               {view.reporting.player_ids.filter((id) => id !== view.my_id).map((id) => {
                 const checked = reportTargets.includes(id);
