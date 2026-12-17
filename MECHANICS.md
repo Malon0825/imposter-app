@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-12-13, version 1.3.4 plus looks on v2.
+Last checked against the code: 2026-12-18, version 1.3.4 plus looks on v2.
 
 ## Words players see
 
@@ -267,6 +267,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - Classic, Act It, Sound Only, Two Truths and a Lie, If It Could Talk, Sell It.
 - Each must have enough words in the enabled topics. The rule is drawn with weights `1/(1+gap)²`, halved for last round's rule.
 - Act It and Sound Only are in person: no typed clues, and an optional Performed mark.
+- Every other rule (Classic, Two Truths and a Lie, If It Could Talk, Sell It) keeps the typed clue board (`clue` refuses only `GameMode::nonverbal`).
 
 **Word deck** (`selection.rs`, `history.rs`):
 - Played words are saved on the host device across sessions and restarts.
