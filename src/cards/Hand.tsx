@@ -76,7 +76,7 @@ export function HandSheet({
           <Type>Your cards</Type>
           <div className="pc-hand-head">
             {role && <span className="pc-role-line">Your role this round: <b>{ROLE_NAME[role]}</b></span>}
-            <span className="pc-pill gold">Golden {c.mine.golden_chance}%</span>
+            <span className="pc-pill gold">{c.mine.golden_chance}% Golden chance</span>
           </div>
           {played && (
             <div className="pc-played-note">

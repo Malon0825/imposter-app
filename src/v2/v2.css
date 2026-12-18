@@ -761,6 +761,11 @@ button.v2-seat-box {
 .v2-hud-body {
   padding-top: calc(env(safe-area-inset-top) + 56px);
 }
+/* The disconnect line takes its own row under the top bar instead of
+   covering the headline. Opening the full list can still overlap. */
+.v2-app:has(.v2-connection) .v2-hud-body {
+  padding-top: calc(env(safe-area-inset-top) + 56px + 54px);
+}
 .v2-connection {
   margin: 0 var(--gutter);
   font-size: 13px;
@@ -1211,6 +1216,7 @@ button.v2-seat-box {
   pointer-events: none;
 }
 .v2-clock svg { position: absolute; inset: 0; }
+.v2-clock-label { position: absolute; top: 100%; margin-top: 2px; font: 700 11px/1 var(--font-body); color: #eadfc6; text-shadow: 0 1px 3px #000; letter-spacing: 0.02em; }
 .v2-wait { background: #16231cee; border-radius: 12px; padding: 5px; max-height: 60px; overflow: auto; overflow-wrap: anywhere; }
 .v2-stage { grid-template-columns: minmax(0,1fr); }
 .v2-slips { overflow-y: auto; align-content: flex-start; }

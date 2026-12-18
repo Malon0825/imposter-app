@@ -141,7 +141,7 @@ Every ballot names a player (`player_id`, never yourself) plus a bet from 0 to 3
 **Drink or Dare:**
 - The queue is shuffled. Each player picks Drink or Dare.
 - A Dare gets a random connected player as the dare giver. The host can swap the giver or skip a turn.
-- The app holds no dare text. Skipping never changes points.
+- The engine holds no dare text: the giver says the dare out loud. Their phone can offer an idea from a short built-in list (`src/v2/dares.ts`), shown to them only. Skipping never changes points.
 
 **Reports:**
 - On Results, each player can lock a list of other players to report.

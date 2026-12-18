@@ -2,11 +2,12 @@
 // felt; everyone else watches them under the lamp. After the choice the
 // chosen card turns over for the whole table: a drink, or the dare giver
 // facing the player they dare.
-import { useId, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { play } from "../sound";
 import type { Player } from "../types";
 import type { V2Ctx } from "./Game";
-import { Actions, Art, GameButton, Headline } from "./hud";
+import { Actions, Art, GameButton, Headline, KraftSlip } from "./hud";
+import { nextDare } from "./dares";
 import { Portrait } from "./RoundEnd";
 
 const COPY = {
@@ -57,6 +58,9 @@ export function DrinkOrDare({ ctx }: { ctx: V2Ctx }) {
   const { view, busy, send } = ctx;
   const turn = view.punishment!;
   const mine = turn.player_id === view.my_id;
+  // The dare giver can ask for an idea; it stays on their phone only.
+  const [idea, setIdea] = useState<string | null>(null);
+  useEffect(() => setIdea(null), [turn.turn, turn.giver_id]);
   const recipient = view.players.find((p) => p.id === turn.player_id);
   const giver = view.players.find((p) => p.id === turn.giver_id);
   const canSwap = ctx.players.some((p) => p.connected && p.id !== turn.player_id && p.id !== turn.giver_id);
@@ -128,6 +132,14 @@ export function DrinkOrDare({ ctx }: { ctx: V2Ctx }) {
         )}
       </div>
       <Actions>
+        {turn.choice === "dare" && giver?.id === view.my_id && (
+          <>
+            {idea && <div className="dd-idea" aria-live="polite"><KraftSlip>{idea}</KraftSlip></div>}
+            <GameButton variant="secondary" onClick={() => setIdea(nextDare(idea ?? undefined))}>
+              {idea ? "Another idea" : "Need an idea?"}
+            </GameButton>
+          </>
+        )}
         {mine && turn.choice && (
           <GameButton disabled={busy} onClick={() => send("done")}>
             Done

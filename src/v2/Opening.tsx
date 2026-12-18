@@ -315,7 +315,8 @@ export function Draw({ ctx }: { ctx: V2Ctx }) {
           ) : (
             <>
               <Art name="card-back-sm" className="v2-deck" />
-              <p className="v2-line">{mine.price === 0 ? "Underdog · Free draw" : mine.price == null ? "You need 2 points to draw." : "You have " + ctx.me?.points + " points."} · {mine.golden_chance}% Golden</p>
+              <p className="v2-line">{mine.price === 0 ? "Underdog · Free draw" : mine.price == null ? "You need 2 points to draw." : "You have " + ctx.me?.points + " points."}</p>
+              <p className="v2-line">{mine.golden_chance}% chance of a Golden card, the rarest and strongest.</p>
               <GameButton disabled={ctx.busy || mine.price == null} onClick={() => { play("draw"); ctx.send("draw"); }}>
                 {mine.price === 0 ? "Draw · Free" : mine.price ? "Draw · " + mine.price + " points" : "Draw"}
               </GameButton>

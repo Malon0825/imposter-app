@@ -189,7 +189,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
     <V2Root className="v2-app">
       {view.phase === "lobby" && <h1 className="v2-sr">{view.name}</h1>}
       {screen}
-      {view.reveal && <TimerRing remaining={view.reveal.remaining_ms} total={view.reveal.total_ms} />}
+      {view.reveal && <TimerRing remaining={view.reveal.remaining_ms} total={view.reveal.total_ms} label="Next" />}
       <div className="v2-hud v2-hud-top">
         <TopBar
           label={view.is_host ? <button className="v2-roster-button" aria-label="Players" onClick={() => {ctx.closeSecret(); setRoster(true);}}>{label}</button> : label}
@@ -665,6 +665,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
               </div>
             )}
             {role==="imposter" && <p className="v2-line">Escape to score.</p>}
+            {cleared && <p className="v2-line">{ctx.name(cleared)} is Cleared: not the Imposter or the Accomplice.</p>}
             {view.betting.eligible && (
               <>
                 <BetChips value={ballot.bet} max={view.betting.max_stake} onChange={ballot.setBet} disabled={ctx.busy || view.paused} />

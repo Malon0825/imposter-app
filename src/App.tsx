@@ -241,6 +241,8 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [disconnected, setDisconnected] = useState(false);
   const [booting, setBooting] = useState(true);
+  // Three or more dropped players fold into one line; tap to list them.
+  const [connectionOpen, setConnectionOpen] = useState(false);
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [name, setName] = useState(preferences.getItem("imposter.name") || "");
   const [partyName, setPartyName] = useState("Friday night");
@@ -1441,14 +1443,29 @@ export default function App() {
         className="player-connection-notice"
         aria-label="Player connection status"
       >
-        <ul role="status" aria-atomic="true">
-          {disconnectedPlayers.map((p) => (
-            <li key={p.id}>
-              <strong>{p.name}</strong>
-              <span>Disconnected</span>
-            </li>
-          ))}
-        </ul>
+        {disconnectedPlayers.length > 2 && (
+          <button
+            type="button"
+            className="connection-summary"
+            aria-expanded={connectionOpen}
+            onClick={() => setConnectionOpen((open) => !open)}
+          >
+            <span role="status">
+              <strong>{disconnectedPlayers[0].name}</strong> and {disconnectedPlayers.length - 1} more disconnected
+            </span>
+            <span className="connection-toggle">{connectionOpen ? "Hide" : "Show"}</span>
+          </button>
+        )}
+        {(disconnectedPlayers.length <= 2 || connectionOpen) && (
+          <ul role="status" aria-atomic="true">
+            {disconnectedPlayers.map((p) => (
+              <li key={p.id}>
+                <strong>{p.name}</strong>
+                <span>Disconnected</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {connectionPaused && (
           <div className="connection-wait">
             <span>Waiting to continue.</span>
@@ -2618,6 +2635,13 @@ export default function App() {
           : "phase";
   return (
     <div className={`app-shell illustrated-shell ${scanning ? "is-scanning" : ""}`}>
+      {/* The boot screen sits outside the transition. Leaving it through an
+          exit animation made the first real screen wait for a painted frame,
+          so a tab reloaded in the background (e.g. after the host restarted)
+          stayed on "Finding your party…" though the party had loaded. */}
+      {booting && !stillDrawing ? (
+        <main className="screen screen-home">{screen()}</main>
+      ) : (
       <AnimatePresence mode="wait" initial={false} custom={direction}>
         <ScreenTransition
           key={screenKey}
@@ -2628,6 +2652,7 @@ export default function App() {
           {screen()}
         </ScreenTransition>
       </AnimatePresence>
+      )}
       {view?.cards?.active && !page && <Announcements view={view} who={who} />}
       <AnimatePresence>
         {error && (

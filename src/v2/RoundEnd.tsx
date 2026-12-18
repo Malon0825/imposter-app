@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BountyNote, CardsReplay } from "../cards/Results";
 import { RoomResults } from "./RoomResults";
 import { DrinkOrDare } from "./DrinkOrDare";
@@ -44,9 +44,31 @@ function LastWord({ ctx }: { ctx: V2Ctx }) {
   );
 }
 
+/** Whether a scroll box has more below its fold, so the room list can say so. */
+function useMoreBelow(active: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el) return;
+    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 8);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    Array.from(el.children).forEach((c) => watch.observe(c));
+    return () => {
+      el.removeEventListener("scroll", check);
+      watch.disconnect();
+    };
+  }, [active]);
+  return [ref, more] as const;
+}
+
 function Results({ctx}: {ctx: V2Ctx}) {
   const { view } = ctx;
   const result = view.result!;
+  const [scroll, more] = useMoreBelow(!!ctx.roomSeen);
   const mine = result.outcomes.find(o => o.player_id === view.my_id);
   const before = mine?.score_recap?.before ?? result.score.before;
   const change = result.score.after - before;
@@ -86,11 +108,16 @@ function Results({ctx}: {ctx: V2Ctx}) {
       <Headline sub={"Round " + view.round_id + " results"}>
         {ctx.name(result.imposter_id)} {result.escaped ? "got away" : result.last_word ? "was saved by Last Word" : "was caught"}
       </Headline>
-      <div className="v2-room-scroll">
+      <div className="v2-room-scroll" ref={scroll}>
         <RoomResults view={view} />
         <BountyNote view={view}/>
         <CardsReplay view={view} who={ctx.who}/>
       </div>
+      {more && (
+        <button type="button" className="v2-more" onClick={() => scroll.current?.scrollBy({ top: scroll.current.clientHeight * 0.8, behavior: "smooth" })}>
+          More below
+        </button>
+      )}
       <Actions>
         {view.is_host ? <GameButton disabled={ctx.busy} onClick={()=>ctx.send("punish")}>Continue</GameButton> :
           <p className="v2-line">Waiting for {ctx.name(view.host_id)} to continue.</p>}

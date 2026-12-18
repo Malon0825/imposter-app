@@ -20,6 +20,13 @@
   mask-image: linear-gradient(transparent 0, #000 10px, #000 calc(100% - 18px), transparent);
 }
 .v2-room + .v2-actions, .v2-room .v2-actions { margin-top: 0; }
+/* Shown while the room list has rows below the fold. */
+.v2-more {
+  position: relative; z-index: 2; align-self: center; margin: -40px 0 4px; min-height: 32px; padding: 4px 14px;
+  border: 0; border-radius: 999px; background: rgba(20, 12, 4, 0.88); box-shadow: inset 0 0 0 1.5px var(--brass), 0 4px 10px rgba(0, 0, 0, 0.5);
+  color: #f6ead0; font: 700 13px/1.2 var(--font-body); cursor: pointer;
+}
+.v2-more::after { content: " ↓"; }
 
 .rr { display: grid; gap: 12px; outline: none; }
 
@@ -501,6 +508,8 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
 .dd-spot figcaption small { font: 600 14px/1.2 var(--font-body); color: #f3e4c4; }
 
 .dd-tools { flex-wrap: wrap; align-items: center; }
+.dd-idea { display: grid; justify-items: center; }
+.dd-idea .v2-kraft, .dd-idea > * { max-width: min(100%, 340px); text-align: center; }
 /* Skip is the host's way past a player who stepped away: a real pill, not
    a faint link over the hand art. */
 .dd-skip {
@@ -571,6 +580,16 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
 .v2-connection .player-connection-notice strong { color: #fff4dc; font-weight: 700; }
 .v2-connection .player-connection-notice li span { color: #f0d9b0; font-size: 12.5px; }
 .v2-connection .connection-wait { color: #eadfc6; }
+.v2-connection .connection-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  min-height: 32px; padding: 0; border: 0; background: none; color: #f0d9b0; font: inherit; text-align: left; cursor: pointer;
+}
+.v2-connection .connection-summary > span:first-child::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%;
+  background: #e0715a; box-shadow: 0 0 6px rgba(224, 113, 90, 0.8); vertical-align: 1px;
+}
+.v2-connection .connection-toggle { color: var(--brass-hi); font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px; }
+.v2-connection .connection-summary + ul { margin-top: 6px; }
 .v2-connection .connection-wait .inline-link { color: var(--brass-hi); }
 
 /* ---------- Your cards tray ---------- */
