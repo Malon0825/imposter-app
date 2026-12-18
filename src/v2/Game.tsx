@@ -276,6 +276,17 @@ function useSeats(ctx: V2Ctx, tag: (p: Player, order: number) => Partial<TablePl
   return others.map((p, i) => ({ id: p.id, name: p.name, look: p.look, ...tag(p, i) }));
 }
 
+/** Names, bold, up to four; past that the first three and how many more. */
+function Names({ ids, name }: { ids: string[]; name: (id?: string | null) => string }) {
+  const shown = ids.length > 4 ? ids.slice(0, 3) : ids;
+  return (
+    <>
+      {shown.map((id, i) => <span key={id}>{i > 0 ? ", " : ""}<b>{name(id)}</b></span>)}
+      {ids.length > shown.length && <> and {ids.length - shown.length} more</>}
+    </>
+  );
+}
+
 function YourCards({ ctx, nudge = false }: { ctx: V2Ctx; nudge?: boolean }) {
   const hand = ctx.view.cards?.mine.hand ?? [];
   // Cards that play now, outside the ballot (those ride with the vote).
@@ -509,9 +520,8 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
             <PublicNotes view={view} who={ctx.who} />
           </div>
           {waiting.length > 0 && <p className="v2-line v2-wait" role="status">
-            {/* A long list would push the felt off a small phone; the tags show who is ready. */}
-            {waiting.length > 3 ? <>Not ready to vote: <b>{waiting.length} players</b></> :
-              <>Not ready to vote: {waiting.map((id,i)=><span key={id}>{i>0?", ":""}<b>{ctx.name(id)}</b></span>)}</>}
+            {/* A long list would push the felt off a small phone: name the first few. */}
+            Not ready to vote: <Names ids={waiting} name={ctx.name} />
           </p>}
           {view.is_host ? (
             <>
@@ -611,6 +621,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   });
   const heading = locked ? "Your vote is locked" : crew ? "Find your crew" : role === "accomplice" ? "Who takes the fall?" : "Who's the Imposter?";
   const progress = `${view.vote_count} of ${ctx.players.length} voted`;
+  const stillVoting = ctx.players.filter((p) => !p.left && !(view.voted_ids ?? []).includes(p.id)).map((p) => p.id);
   const modes: [PickMode, string][] = crew
     ? [["accomplice", "Your accomplice"], ["decoy", "The decoy"]]
     : detective
@@ -628,6 +639,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
                 : `You voted for ${ctx.name(view.my_vote)}`}
             </KraftSlip>
             {view.betting.my_stake ? <p className="v2-line">{betTitle}: {view.betting.my_stake}</p> : null}
+            {stillVoting.length > 0 && <p className="v2-line v2-wait" role="status">Still voting: <Names ids={stillVoting} name={ctx.name} /></p>}
             <div className="v2-old">
               <ColdFeet view={view} send={ctx.send} busy={ctx.busy} />
             </div>
