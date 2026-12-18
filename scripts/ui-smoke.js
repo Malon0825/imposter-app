@@ -296,7 +296,7 @@ async function smokeGame(page) {
   // The Judge goes first so their ballot misses the imposter and cannot break it.
   const civilians = [0, 1, 2, 3]
     .filter((i) => i !== imp2)
-    .sort((a, b) => (roles[b] === "JUDGE") - (roles[a] === "JUDGE"));
+    .sort((a, b) => /^judge$/i.test(roles[b]) - /^judge$/i.test(roles[a]));
   const tie = [];
   tie[civilians[0]] = civilians[1];
   tie[civilians[1]] = civilians[2];
