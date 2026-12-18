@@ -181,7 +181,7 @@ function fitScene(scene: HTMLDivElement | null) {
     : [];
   scene.querySelectorAll<HTMLElement>(".v2-seat-tag").forEach((t) => {
     t.style.setProperty("--nudge", "0px");
-    t.style.setProperty("--drop", "0px");
+    t.style.setProperty("--tag-drop", "0px");
     const r = t.getBoundingClientRect();
     const dx = r.left < box.left + pad ? box.left + pad - r.left : r.right > box.right - pad ? box.right - pad - r.right : 0;
     if (dx) t.style.setProperty("--nudge", `${Math.round(dx)}px`);
@@ -190,7 +190,7 @@ function fitScene(scene: HTMLDivElement | null) {
       if (r.right + dx < h.left || r.left + dx > h.right) continue;
       dy = Math.max(dy, h.bottom + 2 - r.top);
     }
-    if (dy > 0) t.style.setProperty("--drop", `${Math.round(Math.min(dy, 18))}px`);
+    if (dy > 0) t.style.setProperty("--tag-drop", `${Math.round(Math.min(dy, 18))}px`);
   });
   const stage = scene.querySelector<HTMLElement>(".v2-stage");
   const actions = scene.parentElement?.querySelector<HTMLElement>(".v2-hud-body .v2-actions");
