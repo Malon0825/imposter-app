@@ -4811,3 +4811,20 @@ img.topic-emblem { object-fit: contain; }
 /* Waiting screens: who the room is still waiting for, by name. */
 .waiting-on { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; }
 .waiting-on b { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Keep the text area and tier labels independent of the ornamental frame. */
+.pc-card.illustrated { background: #462916; }
+.pc-card.illustrated.common { --frame: url(/art/v2/card-frame-common.webp); }
+.pc-card.illustrated.rare { --frame: url(/art/v2/card-frame-rare.webp); }
+.pc-card.illustrated.golden { --frame: url(/art/v2/card-frame-golden.webp); }
+.pc-card.illustrated::after {
+  content: "";
+  position: absolute;
+  inset: -3.5%;
+  border: .98em solid transparent;
+  border-image: var(--frame) 56 stretch;
+  pointer-events: none;
+}
+.pc-card.illustrated .pc-face::after { animation: none; }
+.pc-card.illustrated:not(.golden) .pc-face { background: linear-gradient(#fff7e6,#ead1a7); }
+.pc-card.illustrated.rare .pc-tier { color: #7a1f2b; }

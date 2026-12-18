@@ -2,7 +2,7 @@
 
 An Android-first, local multiplayer party game built with Tauri 2, Rust, React, and TypeScript. Each player uses their own phone. One phone hosts the party; everyone joins its reachable local Wi-Fi network using an invitation QR code. No account or internet service is required for native play.
 
-Version 1.3.4 adds round score breakdowns, router-outage recovery, and local diagnostic log export. Version 1.3.3 lowered the draw price, expanded the Rising Bounty, and added Ready to vote. Version 1.3.0 adds power cards for 6+ players, a case-file noir look and sound; 1.3.1 lets browser guests draw and play them; 1.3.2 fixes word-deck saving with cards and browser reconnects. Version 1.2.0 made every round Full Cast: each player gets a secret role, from 3 to 12 players. Version 1.2.1 makes the Accomplice easier to play. It also adds random round rules, a self-running round flow and the word deck. Version 1.1.0 added offline browser guests. Only the Android host needs the app: iPhone and Android guests can open the same invitation in their default browser, while installed Android guests can scan it inside Imposter. The host bundles and serves every guest page, font, and image. See [browser guest setup and verification](design/WEB-GUEST-IMPLEMENTATION.md). Physical iPhone and shared-router checks remain unverified; this build is a browser-guest preview.
+Version 2.0.0 seats everyone at one illustrated table: each player picks one of 12 looks, votes by tapping a face, and the bet, Bounty and Underdog rules explain themselves on screen. Version 1.3.4 adds round score breakdowns, router-outage recovery, and local diagnostic log export. Version 1.3.3 lowered the draw price, expanded the Rising Bounty, and added Ready to vote. Version 1.3.0 adds power cards for 6+ players, a case-file noir look and sound; 1.3.1 lets browser guests draw and play them; 1.3.2 fixes word-deck saving with cards and browser reconnects. Version 1.2.0 made every round Full Cast: each player gets a secret role, from 3 to 12 players. Version 1.2.1 makes the Accomplice easier to play. It also adds random round rules, a self-running round flow and the word deck. Version 1.1.0 added offline browser guests. Only the Android host needs the app: iPhone and Android guests can open the same invitation in their default browser, while installed Android guests can scan it inside Imposter. The host bundles and serves every guest page, font, and image. See [browser guest setup and verification](design/WEB-GUEST-IMPLEMENTATION.md). Physical iPhone and shared-router checks remain unverified; this build is a browser-guest preview.
 
 The interface implements the [approved screen designs](design/proposal-v1/README.md): charcoal, ivory, lime, tactile secret-card artwork, animated role reveals, short page transitions, bottom sheets, sequential punishment turns, and animated standings. Fonts and artwork are bundled for offline use. Reduced-motion preferences are respected.
 
@@ -14,7 +14,13 @@ How the game works, exactly as coded: [MECHANICS.md](MECHANICS.md). The steps be
 
 ## Play
 
-1. Download **imposter-1.3.4-android.apk** from the [v1.3.4 release](https://github.com/Malon0825/imposter-app/releases/tag/v1.3.4) on the Android host, open it, and allow installation from your browser when Android asks. Android guests may also install it; browser guests need no installation. Connect everyone to the same reachable router's Wi-Fi. The signed APK includes ARM64 phones and x86_64 emulators; minimum Android 8 / API 26. Native Android guests need 1.3.3 or later to join and 1.3.4 or later to recover their seat after the host address changes. Older installs can join in the browser.
+In the 2.0 preview, tap **Host party**, name the party and check how the phone will stay connected. Tap **Invite** to show the QR. Guests can choose a look when joining. Tap **My look** at the table to change it. A look never tells you anyone’s role.
+
+The host opens **Settings** for points, topics, Random rules and Power cards. Tap the party name to see **Players**. Tap **Start the session** when everyone is ready. Hold the seal to peek at your role and release to hide it. **How to play → Check my card** opens a concealed card for a longer look. Use **Clue board** to read earlier turns. Tap a face for each pick, choose a bet if you want one, then lock your vote. After your own score, tap **See the room** to open the score breakdowns. The trophy opens Standings. After the session, **Story of the night** appears if anyone played a power card.
+
+### Released Android version
+
+1. Download **imposter-2.0.0-android.apk** from the [v2.0.0 release](https://github.com/Malon0825/imposter-app/releases/tag/v2.0.0) on the Android host, open it, and allow installation from your browser when Android asks. Android guests may also install it; browser guests need no installation. Connect everyone to the same reachable router's Wi-Fi. The signed APK includes ARM64 phones and x86_64 emulators; minimum Android 8 / API 26. Installed Android guests need 2.0 to join a 2.0 host; a 1.3 app is asked to update and can join in the browser instead.
 2. Choose **Host party**, enter a name, and label the shared Wi-Fi. The host can enable background hosting with an ongoing notification, visit battery settings, or choose to keep the app open.
 3. Guests scan the host's QR using their Camera/QR reader to join through their chosen browser, or use **Join party → Scan invitation** inside the updated Android app to play natively. Android browser joining also offers **Open in Imposter** where supported. Enter a unique name and mark ready. Tapping the host's QR enlarges it; copy/paste is supported. Browser traffic uses unencrypted local HTTP, so use Wi-Fi you trust.
 4. From the lobby, choose whether to use **Random rules** and start with 3–12 ready players. A random rule reveal advances automatically to compatible topic voting. Everyone chooses and locks one or more topics. The highest approval count wins, with an automatic draw among tied leaders. Private cards appear automatically after the deal is saved. Each player first sees their secret role, then their card; hide it to ready up. Word holders can swipe left or tap **Swipe for meaning**. The imposter sees a hint.
@@ -48,7 +54,7 @@ Roles are dealt with private fairness weights: players who have held a role less
 - **Detective** (5+) is told one player who is on neither villain's side, and names the accomplice alongside the suspect: **+1** for the imposter and **+1** for the accomplice. The Detective's bet rides on the accomplice.
 - **Judge** (4+) earns **+2** for a correct read. In a tie their ballot decides, but only toward the imposter. From six players it also counts twice.
 - **Decoy**: from five players they hold a related word and score **+1** for a correct read and **+1** when the imposter is caught; spotted by the imposter, they gain nothing. Below five they hold the real word and play as bait: **+1** for a correct read and **+1** if any counted ballot named them, but nothing if the room convicts them.
-- **Gambler** earns **+1** for a correct read; their top bet pays **+5** against a 3-point loss.
+- **Gambler** earns **+1** for a correct read; a winning bet of 3 pays **+5**, and a losing one costs 3.
 
 Self-votes are disallowed. Bets settle individually: a winning wager gains the stake and a losing one deducts it.
 
@@ -139,6 +145,18 @@ Party state and scores live in host memory. Force stopping or killing the host e
 
 ## Verification
 
+Run the checks below from the repo root before each milestone. Run browser checks against a fresh build and restart the bridge after rebuilding so guests get the same code as the host.
+
+```powershell
+python -I scripts/cards-from-sheet.py --check
+node scripts/rust.mjs test -p party-core --lib
+npx tsc --noEmit -p .
+npm test
+node scripts/word-deck-smoke.mjs
+```
+
+Also replay `scripts/welcome-smoke.js` and `scripts/table-smoke.js` using the same browser command as ui-smoke. They cover look choice, occupied seats, 3/4/6/12 players, 320/360/390 px screens, both verdicts, drawers and measured browser frames per second. Look under `output/playwright/v2/` for captures. Run the mixed-browser and recovery tests with separate browser contexts. At 210 px in both gallery languages, check that `window.overflowing` is `[]`. Check physical devices separately using the [review handoff](design/v2-3d-v1/HANDOFF.md).
+
 ```powershell
 npm test
 ```
@@ -171,6 +189,10 @@ To check card text, open `http://127.0.0.1:1428/card-gallery.html?lang=fil&w=210
 Run `scripts/reconnect-smoke.js` with the same Playwright CLI `run-code --filename` command to check tab-close QR rescanning, the interrupted-round QR, missing-storage recovery with matching host approval codes, recovery-request reloads, lost approval responses, and retrying a failed startup without erasing the saved identity. It also verifies that connected players keep their role/discussion/voting screens, disconnected players are labeled, cards remain concealable, selected and locked votes survive, and round actions wait for reconnection.
 
 Use `scripts/party-load-smoke.js` to hold a party of eight at the client's real poll rate and report failures, latency percentiles and any player the host dropped, and `scripts/presence-blip-smoke.js` to confirm a short network blip does not throw a player onto the reconnect screen while a sustained outage still does.
+
+Run `npm run build`, then `scripts/web-guest-smoke.js` the same way, to play a mixed native/browser round. It also checks what a browser guest downloads from the host: at most 1.5 MB to the join screen, 1.5 MB more to the lobby, and 1 MB per round ([2.0 build spec](design/v2-3d-v1/BUILD-SPEC.md) §7). On 2026-11-26 the current app measured 751 KB, 52 KB and 617 KB.
+
+The illustrated table is a 2.0 review build on the v2 branch. It opens by default in this checkout. The public Android download is still 1.3.4. The standalone component preview is `v2-kit.html`.
 
 Use `scripts/shared-link-smoke.js` to confirm a party link pasted into a group chat survives the chat app's redirect and joins cleanly from fresh in-app browsers on iPhone and Android.
 

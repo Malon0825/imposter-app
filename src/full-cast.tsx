@@ -1,8 +1,5 @@
-import { motion, useReducedMotion } from "motion/react";
-import { Stamp } from "./theme";
 import { Icon } from "./icons";
-import { MOTION } from "./motion";
-import type { CastRole, Player } from "./types";
+import type { CastRole } from "./types";
 
 export const CAST: Record<CastRole, {
   name: string;
@@ -22,7 +19,7 @@ export const CAST: Record<CastRole, {
     title: "You are the imposter",
     power: "Gets a hint. Names the accomplice and the decoy.",
     reminder: "Blend in. Watch for a wink.",
-    vote: "Name both. Escape to keep them.",
+    vote: "Name both. Escape to score.",
     bet: "Escape bet",
     goal: "Escape the vote.",
   },
@@ -56,7 +53,7 @@ export const CAST: Record<CastRole, {
   decoy: {
     name: "Decoy", side: "civilian", icon: "shuffle",
     title: "You are the decoy",
-    power: "Holds a related word. Must blend in without misleading.",
+    power: "5+ players: holds a related word. Blends in without misleading.",
     reminder: "Blend in. Listen for the real word.",
     vote: "Your vote stays private.",
     bet: "Confidence bet",
@@ -65,7 +62,7 @@ export const CAST: Record<CastRole, {
   gambler: {
     name: "Gambler", side: "civilian", icon: "flash",
     title: "You are a gambler",
-    power: "Bigger bets: the top bet pays +5.",
+    power: "A winning bet of 3 pays +5.",
     reminder: "Read the room, then bet big.",
     vote: "Your vote stays private.",
     bet: "Gambler’s bet",
@@ -92,7 +89,7 @@ export function castCopy(role: CastRole, players: number) {
   if (role === "decoy" && baitDecoy(players))
     return {
       ...c,
-      power: "Holds the real word. Wants to look guilty.",
+      power: "3–4 players: holds the real word. Scores when voted for.",
       reminder: "Draw suspicion. Just don’t get convicted.",
       goal: "Pull votes onto yourself.",
     };
@@ -101,7 +98,7 @@ export function castCopy(role: CastRole, players: number) {
       ...c,
       power: "Gets a hint instead of the word.",
       reminder: "Blend in. Read the room.",
-      vote: "Escape to keep your points.",
+      vote: "Escape to score.",
     };
   if (role === "judge" && !judgeDoubles(players))
     return {
@@ -175,110 +172,4 @@ export function RoleIntel({
       : <>Your accomplice knows you. Name them, and the decoy, when you vote.</>)
     : null;
   return line && <p className="role-intel" role="note">{line}</p>;
-}
-
-export function PickChips({
-  icon, title, hint, players, value, exclude = [], onPick, disabled, optional,
-}: {
-  icon?: string;
-  title: string;
-  hint?: string;
-  players: Player[];
-  value: string | null;
-  exclude?: (string | null)[];
-  onPick: (id: string | null) => void;
-  disabled?: boolean;
-  optional?: boolean;
-}) {
-  const reduced = useReducedMotion();
-  return (
-    <section className="pick-chips" aria-label={title}>
-      <div className="bet-heading">
-        <h2>{icon && <Icon name={icon} size={20} />}{title}</h2>
-        {optional && <span className="muted">Optional</span>}
-      </div>
-      {hint && <p className="muted compact">{hint}</p>}
-      <div className="pick-chip-list" role="group" aria-label={title}>
-        {players.map((p) => {
-          const blocked = exclude.includes(p.id);
-          return (
-            <motion.button
-              key={p.id}
-              type="button"
-              className={value === p.id ? "selected" : ""}
-              aria-pressed={value === p.id}
-              disabled={disabled || blocked}
-              onClick={() => onPick(value === p.id && optional ? null : p.id)}
-              whileTap={reduced ? undefined : { scale: 0.96 }}
-              transition={MOTION.press}
-            >
-              {p.name}
-            </motion.button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/** The role moment: who you are this round, before the word or hint. */
-export function RoleStage({ role, players }: { role: CastRole; players: number }) {
-  const reduced = useReducedMotion();
-  const c = castCopy(role, players);
-  const rise = (delay: number) =>
-    reduced
-      ? {}
-      : {
-          initial: { opacity: 0, y: 14 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: MOTION.roleReveal, ease: MOTION.easeOut, delay },
-        };
-  return (
-    <div className={`role-stage ${c.side}`}>
-      <motion.div
-        className="role-stage-glow"
-        aria-hidden="true"
-        {...(reduced ? {} : { initial: { scale: 0.4, opacity: 0 }, animate: { scale: 1, opacity: 1 }, transition: { duration: 0.6, ease: MOTION.easeOut } })}
-      />
-      <motion.img
-        className="role-stage-art"
-        src={`/art/full-cast/${role}.webp`}
-        alt=""
-        draggable={false}
-        {...(reduced ? {} : { initial: { opacity: 0, y: 40, scale: 0.92 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: 0.55, ease: MOTION.easeOut, delay: 0.05 } })}
-      />
-      <Stamp className="role-stage-stamp" slam delay={0.6}>Classified</Stamp>
-      <motion.p className="role-stage-side type" {...rise(0.25)}>
-        {c.side === "imposter" ? "Imposter side" : "Civilian side"}
-      </motion.p>
-      <motion.h1 className="role-stage-name" {...rise(0.32)}>{c.name}</motion.h1>
-      <motion.p className="role-stage-goal" {...rise(0.42)}>{c.goal}</motion.p>
-      <motion.p className="role-stage-power" {...rise(0.5)}>{c.power}</motion.p>
-    </div>
-  );
-}
-
-/**
- * Your role on the ballot: a dossier strip with the role's portrait peeking
- * out of its top-right corner, the side, the role name and how your vote
- * works. It sits above the question and never covers the ballot.
- */
-export function BallotRole({ role, players }: { role: CastRole; players: number }) {
-  const reduced = useReducedMotion();
-  const c = castCopy(role, players);
-  return (
-    <section className={`ballot-role ${c.side}`} aria-label={`Your role: ${c.name}`}>
-      <div className="ballot-role-art" aria-hidden="true">
-        <motion.img
-          src={`/art/full-cast/${role}.webp`}
-          alt=""
-          draggable={false}
-          {...(reduced ? {} : { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45, ease: MOTION.easeOut } })}
-        />
-      </div>
-      <p className="ballot-role-side type">{c.side === "imposter" ? "Imposter side" : "Civilian side"}</p>
-      <h2 className="ballot-role-name">{c.name}</h2>
-      <p className="ballot-role-vote">{c.vote}</p>
-    </section>
-  );
 }

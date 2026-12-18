@@ -1,6 +1,6 @@
 # IMPOSTER website
 
-A single-page app tour and Android download page, based on the user's HTML reference. Static HTML, CSS, and progressive JavaScript; no build step, analytics, accounts, or external font service. Download buttons resolve the newest GitHub release's `*-android.apk` (and its `.sha256`) through the public releases API on page load; the static hrefs point at v1.3.3 as the no-JavaScript fallback. A new release needs no site change as long as its APK keeps the `imposter-<version>-android.apk` name.
+A single-page app tour and Android download page, based on the user's HTML reference. Static HTML, CSS, and progressive JavaScript; no build step, analytics, accounts, or external font service. Download buttons resolve the newest GitHub release's `*-android.apk` (and its `.sha256`) through the public releases API on page load; the static hrefs point at v2.0.0 as the no-JavaScript fallback. A new release needs no site change as long as its APK keeps the `imposter-<version>-android.apk` name.
 
 Local preview: `python -m http.server 8799 --directory docs`, then open `http://localhost:8799/`.
 
@@ -12,7 +12,7 @@ The `.nojekyll` file keeps deployment static. Relative asset paths work at the r
 
 ## Screenshots
 
-All captures are the actual app with sample players, in the 1.3 case-file theme, as WebP at 390×844. `scripts/site-capture.js` plays a 6-player round with random rules for the setup, cast, round, turn and rule screens; `scripts/cards-capture.js` supplies the power-card row (`cards-*`); `scripts/visual-capture.js`, opened at `/?capture=site&width=390&height=844`, supplies the joining screens (`02`–`08`, `17`, `22`). Then `python -I scripts/site-screens.py` converts them into `docs/screens/`. The two browser landing captures come from the production guest flow against the real Rust host.
+All captures are the actual app with sample players, in the 2.0 table look, as WebP at 390×844. `scripts/site-capture.js` drives a 6-player round with random rules through `scripts/table-driver.js` for the lobby, cast, round, turn and rule screens, keeping every seat online. `scripts/visual-capture.js`, opened at `/?capture=site&width=390&height=844&screens=01,02,03,05,06,07,22`, supplies the welcome and joining screens. The power-card row (`cards-*`) comes from `scripts/power-cards-smoke.js` run at 390×844 with its output folder set to `output/playwright/cards-390`. Then `python -I scripts/site-screens.py` converts them into `docs/screens/`. The two browser landing captures come from the production guest flow against the real Rust host.
 
 <img src="screens/cast-imposter.webp" width="200" alt="Imposter role reveal"> <img src="screens/round-detective-card.webp" width="200" alt="Detective card showing Butterfly">
 

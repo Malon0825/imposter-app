@@ -16,6 +16,13 @@ export const MOTION = {
   check: 0.2,
   celebration: 1.05,
   busyDelay: 250,
+  // 2.0 Table (design/v2-3d-v1/BUILD-SPEC.md §6).
+  takeoverIn: 0.42,
+  takeoverOut: 0.24,
+  poseSwap: 0.18,
+  chipDrop: { type: "spring" as const, stiffness: 500, damping: 22, mass: 0.6 },
+  stampSlam: 0.28,
+  breathe: 4,
 } as const;
 
 export type ScreenMotion = "page" | "phase" | "turn" | "runoff";

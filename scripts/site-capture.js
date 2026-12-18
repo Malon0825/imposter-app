@@ -1,154 +1,182 @@
-// The website's app tour (docs/screens): plays one 6-player round with random
-// rules and screenshots each screen the site shows, under the site's own file
-// names, at 390x844. Power-card screens come from scripts/cards-capture.js and
-// the setup screens from scripts/visual-capture.js; scripts/site-screens.py
-// turns all of them into docs/screens/*.webp. Run with the app preview:
-//   npx --package @playwright/cli playwright-cli -s=imposter open http://127.0.0.1:1428
-//   npx --package @playwright/cli playwright-cli -s=imposter run-code --filename=scripts/site-capture.js
-async function siteCapture(hostPage) {
-  const origin = new URL(hostPage.url()).origin;
-  const browser = hostPage.context().browser();
-  const contexts = [];
-  const out = "output/playwright/site";
-  const button = (page, name) => page.getByRole("button", { name, exact: true });
-  const heading = (page, name) => page.getByRole("heading", { name, exact: true });
-  const call = async (method, body) => {
-    const response = await hostPage.request.post(`${origin}/api/${method}`, { headers: { "X-Imposter-Dev": "1" }, data: body });
-    const data = await response.json();
-    if (!response.ok()) throw Error(data.error);
-    return data;
-  };
+// The website's app tour (docs/screens), 2.0 table look: drives one 6-player
+// round with random rules through scripts/table-driver.js and screenshots each
+// screen the site shows, under the site's own file names, at 390x844. Every
+// seat is kept polling so nobody shows as disconnected. Power-card screens come
+// from a 390x844 run of scripts/power-cards-smoke.js and the setup screens from
+// scripts/visual-capture.js; scripts/site-screens.py turns all of them into
+// docs/screens/*.webp. Run with the app preview and the bridge:
+//   npx --package @playwright/cli playwright-cli -s=site open http://127.0.0.1:1428
+//   npx --package @playwright/cli playwright-cli -s=site run-code --filename=scripts/site-capture.js
+async function siteCapture(page) {
+  const OUT = "output/playwright/site";
+  const origin = new URL(page.url()).origin;
+  const browser = page.context().browser();
   const shots = [];
-  const capture = async (page, name, wait = 700) => {
-    await page.waitForTimeout(wait);
-    await page.evaluate(() => document.fonts.ready);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-    await page.screenshot({ path: `${out}/${name}.png` });
-    shots.push(overflow ? `${name} (OVERFLOW)` : name);
+  const errors = [];
+  await page.goto(origin);
+  await page.evaluate(async () => { window.D = await import("/scripts/table-driver.js"); });
+  const D = (fn, ...args) => page.evaluate(([fn, args]) => window.D[fn](...args), [fn, args]);
+  const wait = (ms) => page.waitForTimeout(ms);
+  const phaseIs = async (want, tries = 60) => {
+    for (let t = 0; t < tries; t++) {
+      if ((await D("state", 0)).phase === want) return true;
+      await wait(250);
+    }
+    return false;
   };
-  const open = async (session, party) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    contexts.push(context);
-    const page = await context.newPage();
-    await page.goto(origin);
-    await button(page, "Host party").waitFor();
-    if (!session) return page;
-    await page.evaluate((data) => sessionStorage.setItem("imposter.session.v1", JSON.stringify(data)), session);
-    await page.reload();
-    await heading(page, party).waitFor();
-    return page;
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const phone = await ctx.newPage();
+  await phone.goto(origin);
+  const show = async (i, settle = 1400) => {
+    const { session_id, credentials } = await page.evaluate((i) => window.D.table[i], i);
+    await phone.evaluate((s) => {
+      localStorage.setItem("imposter.sound", "off");
+      sessionStorage.setItem("imposter.session.v1", JSON.stringify(s));
+    }, { session_id, credentials });
+    await phone.reload();
+    for (let t = 0; t < 40; t++) {
+      const ready = await phone.evaluate(() => !!document.querySelector(".v2") && !/Finding your party/.test(document.body.innerText)).catch(() => false);
+      if (ready) break;
+      await phone.waitForTimeout(250);
+    }
+    await phone.waitForTimeout(settle);
   };
+  const shoot = async (name, settle = 500) => {
+    await phone.waitForTimeout(settle);
+    await phone.evaluate(() => document.fonts.ready);
+    const overflow = await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    const disconnected = await phone.locator(".player-connection-notice").count();
+    await phone.screenshot({ path: `${OUT}/${name}.png` });
+    shots.push(name + (overflow ? " (OVERFLOW)" : "") + (disconnected ? " (DISCONNECTED)" : ""));
+  };
+  const click = async (name, timeout = 6000) => {
+    const b = phone.getByRole("button", { name, exact: false }).first();
+    await b.waitFor({ timeout });
+    await b.click();
+    await phone.waitForTimeout(1000);
+  };
+  const step = async (label, fn) => {
+    try { await fn(); } catch (e) { errors.push(`${label}: ${e.message.split("\n")[0]}`); }
+  };
+
   try {
-    const welcome = await open(null);
-    await capture(welcome, "01-welcome");
+    await D("create", 6, { cards: false, name: "Friday night" });
+    await D("keepAlive", 800);
+    await wait(1500);
+    // The players list is in seat order, not table order: name each seat from its own view.
+    const nameOf = async (i) => { const v = await D("state", i); return v.players.find((p) => p.id === v.my_id).name; };
+    await D("act", 0, "random_rules", true);
+    await step("lobby", async () => { await show(0); await shoot("cast-lobby"); });
+    await step("guest lobby", async () => { await show(1); await shoot("08-guest-lobby"); });
 
-    const party = "Friday night";
-    const names = ["Alex", "Ben", "Cleo", "Dev", "Eve", "Kai"];
-    const host = await call("create", { name: party, player: names[0], wifi: "Home Wi-Fi" });
-    const sessions = [host];
-    for (const name of names.slice(1))
-      sessions.push(await call("join", { invitation: host.credentials.native_invitation, player: name }));
-    const pages = [];
-    for (const session of sessions) pages.push(await open(session, party));
-    const [hostTab, guestTab] = pages;
-    await Promise.all(pages.slice(1, 5).map((page) => button(page, "I’m ready").click()));
-    await button(pages[5], "I’m ready").click();
-    await capture(hostTab, "cast-lobby");
-    await hostTab.getByRole("switch", { name: "Random rules" }).click().catch(() => {});
-    await button(hostTab, "Start round").click();
+    // Random rules: the rule card, shown before the topic vote.
+    // The phone is already open, so the rule card is caught once it has turned.
+    await step("rule", async () => {
+      await show(1, 300);
+      await D("act", 0, "start");
+      await shoot("rule-revealed", 2200);
+    });
 
-    // Rule reveal (random rules), then the topic vote.
-    await hostTab.locator(".rule-shuffle").waitFor({ timeout: 8000 }).then(() => capture(hostTab, "rule-shuffle", 300)).catch(() => {});
-    await hostTab.locator(".rule-card, .round-rule-card").first().waitFor({ timeout: 8000 }).then(() => capture(hostTab, "rule-revealed", 900)).catch(() => {});
-    await heading(hostTab, "What should we play?").waitFor({ timeout: 15000 });
-    const vote = (await call("state", { session_id: host.session_id })).topic_vote;
-    const topic = (await call("catalog", {})).find((entry) => entry.id === vote.available_topics[0]).name;
-    await button(guestTab, topic).click();
-    await capture(guestTab, "round-topic-vote");
-    await Promise.all(pages.map(async (page) => {
-      if (page !== guestTab) await button(page, topic).click();
-      await button(page, "Lock my vote").click();
-    }));
-    await hostTab.locator(".chosen-topic-card").waitFor({ timeout: 15000 }).then(() => capture(hostTab, "round-topic-chosen", 900)).catch(() => {});
+    await step("topic vote", async () => {
+      await phaseIs("topic_voting");
+      const v = await D("state", 1);
+      const catalog = await page.evaluate(() => fetch("/api/catalog", { method: "POST", headers: { "Content-Type": "application/json", "X-Imposter-Dev": "1" }, body: "{}" }).then((r) => r.json()));
+      const topic = catalog.find((c) => c.id === v.topic_vote.available_topics[0]).name;
+      await show(1);
+      await phone.getByRole("button", { name: topic }).first().click();
+      await shoot("round-topic-vote", 800);
+    });
 
-    // Roles: the poster, the concealed card, the word or hint, then waiting.
-    const roles = [];
-    for (const [i, page] of pages.entries()) {
-      await button(page, "Reveal my role").waitFor({ timeout: 15000 });
-      if (i === 0) await capture(page, "round-concealed");
-      await button(page, "Reveal my role").click();
-      const role = (await page.locator(".role-stage-name").textContent()).trim();
-      roles.push(role);
-      await capture(page, `cast-${role.toLowerCase()}`, 1200);
-      await page.getByRole("button", { name: /^See my/ }).click();
-      await page.locator(".role-title").waitFor();
-      if (role === "Imposter") await capture(page, "round-imposter-card", 1000);
-      if (role === "Detective") await capture(page, "round-detective-card", 1000);
-      await button(page, "Hide & ready").click();
+    await D("to", "roles");
+    const cast = await D("roles");
+    const roleOf = async (i) => {
+      const v = await D("state", i);
+      return v.private_role?.role ?? (v.private_role?.imposter ? "imposter" : "civilian");
+    };
+    const seats = [];
+    for (let i = 0; i < 6; i++) seats.push({ i, role: await roleOf(i) });
+    const seat = (role) => seats.find((s) => s.role === role)?.i ?? 0;
+    for (const { i, role } of seats) {
+      await step(`role ${role}`, async () => {
+        await show(i);
+        if (i === seat("judge")) await shoot("round-concealed");
+        await click("Reveal my role");
+        await shoot(`cast-${role}`, 900);
+        if (role === "imposter" || role === "detective") {
+          await phone.getByRole("button", { name: /^See my/ }).first().click();
+          await shoot(`round-${role}-card`, 1100);
+        }
+      });
     }
+    void cast;
 
-    await capture(hostTab, "round-clue-board");
-    await hostTab.getByRole("button", { name: "Session settings" }).click();
-    await capture(hostTab, "round-settings");
-    await hostTab.keyboard.press("Escape");
-    await hostTab.getByRole("button", { name: "Close" }).click().catch(() => {});
-    for (const p of pages.slice(1)) await button(p, "Ready to vote").click();
-    await button(hostTab, "Open voting").click();
+    await D("to", "discussion");
+    await step("clue board", async () => {
+      await show(0);
+      await click("Clue board");
+      await shoot("round-clue-board", 700);
+    });
+    await step("settings", async () => {
+      await show(0);
+      await click("Settings");
+      await shoot("round-settings", 700);
+    });
 
-    for (const [index, page] of pages.entries()) {
-      await page.locator(".ballot-row, .crew-ballot").first().waitFor();
-      if (await heading(page, "Find your crew").count()) {
-        await page.getByRole("group", { name: "Your accomplice?" }).locator("button:not([disabled])").first().click();
-        await page.getByRole("group", { name: "The decoy?" }).locator("button:not([disabled])").first().click();
-      } else {
-        await page.locator(".ballot-row:not([disabled])").first().click();
-        if (roles[index] === "Detective")
-          await page.getByRole("group", { name: "Who’s the accomplice?" }).locator("button:not([disabled])").last().click();
-      }
-      if (roles[index] === "Judge") await capture(page, "round-ballot");
-      await button(page, "Confirm vote").click();
-      if (index < pages.length - 1) {
-        await heading(page, "Your vote is locked").waitFor();
-      }
-    }
-    await Promise.all(pages.map((page) => page.locator(".personal-stage").waitFor({ timeout: 15000 })));
-    await hostTab.locator(".everyone-results, .your-result").first().waitFor({ timeout: 15000 }).catch(() => {});
-    await capture(hostTab, "round-your-result");
-    await button(hostTab, "See the room").click().catch(() => {});
-    await hostTab.locator(".everyone-results").waitFor({ timeout: 20000 });
-    await capture(hostTab, "round-the-room");
+    await step("paused", async () => {
+      await D("act", 0, "pause");
+      await show(1);
+      await shoot("round-paused", 600);
+      await D("act", 0, "resume");
+    });
 
-    // A guest files a complaint, then Drink or Dare runs until the standings.
-    await button(guestTab, "See the room").click().catch(() => {});
-    await button(guestTab, "Report a rule violation").click();
-    await guestTab.locator(".report-sheet-row").first().click();
-    await guestTab.getByRole("button", { name: "Close report" }).click();
-    await button(hostTab, "Continue").click();
-    for (let turn = 0; turn < pages.length; turn++) {
-      await hostTab.waitForTimeout(800);
-      const loser = await (async () => {
-        for (const page of pages) if (await button(page, "Drink").count()) return page;
-        return null;
-      })();
-      if (!loser) break;
-      if (turn === 0) {
-        await capture(loser, "turn-loser");
-        await button(loser, "Dare").click();
-        await loser.locator(".dare-pair").waitFor();
-        await capture(loser, "turn-dare-giver");
-      } else {
-        await button(loser, "Drink").click();
-      }
-      await button(loser, "Done").click();
-    }
-    await hostTab.locator(".standings").waitFor({ timeout: 15000 });
-    await capture(hostTab, "turn-standings");
-    return shots;
-  } catch (error) {
-    for (const [i, context] of contexts.entries())
-      for (const page of context.pages()) await page.screenshot({ path: `${out}/failure-${i}.png` }).catch(() => {});
-    throw Error(`${error.message}\nCaptured so far: ${shots.join(", ")}`);
+    // Round 1 has no points to bet; give the table a few so the ballot shows a bet.
+    await D("dev", { scores: { 0: 4, 1: 3, 2: 5, 3: 2, 4: 3, 5: 1 } }).catch((e) => errors.push(`scores: ${e.message}`));
+    await D("to", "voting");
+    const imposter = seat("imposter");
+    const judge = seat("judge");
+    await step("ballot", async () => {
+      await show(judge);
+      await phone.locator("button.v2-tag-button").filter({ hasText: await nameOf(imposter) }).first().click();
+      await phone.getByRole("radio", { name: "1", exact: true }).click({ timeout: 4000 }).catch(() => errors.push("ballot: no bet chip"));
+      await shoot("round-ballot", 600);
+    });
+
+    await D("voteAll", "catch", 1);
+    await D("to", "results");
+    await step("results", async () => {
+      await show(judge);
+      await shoot("round-your-result", 600);
+      await click("See the room");
+      await shoot("round-the-room", 800);
+    });
+
+    // Drink or Dare: the loser chooses, the room watches, a friend sets the dare.
+    await step("drink or dare", async () => {
+      await D("to", "punishment");
+      const v = await D("state", 0);
+      const ids = await D("ids");
+      const loser = ids.indexOf(v.punishment.player_id);
+      const watcher = [0, 1, 2, 3, 4, 5].find((i) => i !== loser);
+      await show(loser);
+      await shoot("17-choose", 900);
+      await show(watcher);
+      await shoot("turn-loser", 700);
+      await D("act", loser, "choice", "dare");
+      const after = await D("state", 0);
+      const giver = ids.indexOf(after.punishment.giver_id);
+      await show(giver);
+      await click("Need an idea?");
+      await shoot("turn-dare-giver", 600);
+      await show(0);
+      await click("Standings");
+      await shoot("turn-standings", 800);
+    });
+  } catch (e) {
+    errors.push(`aborted: ${e.message.split("\n")[0]}`);
   } finally {
-    for (const context of contexts) await context.close();
+    await D("act", 0, "end").catch(() => {});
+    await ctx.close();
   }
+  return { shots, errors };
 }

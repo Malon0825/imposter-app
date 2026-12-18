@@ -2,7 +2,7 @@ async function clueBoardSmoke(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -121,7 +121,7 @@ async function clueBoardSmoke(page) {
         .getByRole("textbox", { name: "Your name", exact: true })
         .fill(name);
       await p.getByRole("button", { name: "Join party", exact: true }).click();
-      await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+      await p.getByRole("button", { name: "I'm ready", exact: true }).click();
       guests.push(p);
     }
     await act(native, "ready", true);
@@ -131,7 +131,7 @@ async function clueBoardSmoke(page) {
     for (const p of guests) {
       await p.getByRole("button", { name: "Food", exact: true }).click();
       await p
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .click();
     }
     // The host deals automatically once the last topic ballot locks.
@@ -149,11 +149,11 @@ async function clueBoardSmoke(page) {
     }
     const before = await call("state", { session_id: host.session_id });
     await page
-      .getByRole("button", { name: "Another clue turn", exact: true })
+      .getByRole("button", { name: "Add a clue turn", exact: true })
       .waitFor();
     assert(
       await page
-        .getByRole("button", { name: "Waiting for everyone", exact: true })
+        .getByRole("button", { name: "Open the vote", exact: true })
         .isDisabled(),
       "Voting opened before everyone tapped Ready to vote",
     );
@@ -190,14 +190,16 @@ async function clueBoardSmoke(page) {
     await guests[0].unroute("**/guest/action");
     await act(native, "clue", { turn: 1, text: "Boots" });
     await page
-      .getByRole("button", { name: "Another clue turn", exact: true })
+      .getByRole("button", { name: "Add a clue turn", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Add clue for turn 2", exact: true })
       .waitFor();
     await edit(page, "Add clue for turn 2", "Drizzle");
     await edit(guests[0], "Add clue for turn 2", "Puddle");
+    await guests[0].getByRole("button",{name:"Clue board"}).click();
     await edit(guests[0], "Edit my clue for turn 1", "Cloud");
+    await guests[0].getByRole("button",{name:"Clue board"}).click();
     await guests[0]
       .getByRole("button", { name: "Edit my clue for turn 1", exact: true })
       .click();
@@ -227,6 +229,11 @@ async function clueBoardSmoke(page) {
     await page
       .getByRole("button", { name: "Edit my clue for turn 2", exact: true })
       .click();
+    // Measure the sheet once its slide-in has settled, not mid-spring.
+    await page.waitForFunction(() => {
+      const sheet = document.querySelector(".clue-editor");
+      return sheet && getComputedStyle(sheet).transform === "none";
+    });
     await capture(page, "editor");
     const keyboardBounds = await page.evaluate(() => {
       const viewport = window.visualViewport;
@@ -272,7 +279,7 @@ async function clueBoardSmoke(page) {
       .getByRole("button", { name: "Edit my clue for turn 2", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Another clue turn", exact: true })
+      .getByRole("button", { name: "Add a clue turn", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Add clue for turn 3", exact: true })
@@ -300,11 +307,12 @@ async function clueBoardSmoke(page) {
       .getByRole("textbox", { name: "Your clue", exact: true })
       .fill("Not saved");
     await page
-      .getByRole("button", { name: "Open voting", exact: true })
+      .getByRole("button", { name: "Open the vote", exact: true })
       .click();
     await guests[0].getByRole("dialog").waitFor({ state: "hidden" });
+    await page.locator(".screen-voting .v2-sub-link").click();
     await page
-      .locator(".ballot-row")
+      .locator(".player-row")
       .filter({ hasText: "Mia" })
       .getByText("Turn 2: Puddle edited", { exact: true })
       .waitFor();
@@ -319,11 +327,11 @@ async function clueBoardSmoke(page) {
     await act(native, "vote", host.credentials.player_id);
     for (const [i, p] of guests.entries()) {
       await p
-        .locator(".ballot-row")
+        .locator("button.v2-tag-button")
         .filter({ hasText: i === 0 ? "Sam" : "Alex" })
         .click();
       await p
-        .getByRole("button", { name: "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .click();
     }
     const finished = await waitPhase("results");
@@ -347,7 +355,7 @@ async function clueBoardSmoke(page) {
     for (const p of guests) {
       await p.getByRole("button", { name: "Food", exact: true }).click();
       await p
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .click();
     }
     state = await waitPhase("roles");

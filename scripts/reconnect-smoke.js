@@ -2,7 +2,7 @@ async function checkReconnect(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -89,7 +89,7 @@ async function checkReconnect(page) {
     await guest
       .getByRole("button", { name: "Join party", exact: true })
       .click();
-    await guest.getByRole("button", { name: "I’m ready", exact: true }).click();
+    await guest.getByRole("button", { name: "I'm ready", exact: true }).click();
     const original = await guest.evaluate(() =>
       JSON.parse(localStorage.getItem("imposter.web.session.v1")),
     );
@@ -110,7 +110,7 @@ async function checkReconnect(page) {
       .getByRole("button", { name: "Join party", exact: true })
       .click();
     await observer
-      .getByRole("button", { name: "I’m ready", exact: true })
+      .getByRole("button", { name: "I'm ready", exact: true })
       .click();
     await act(native, "ready", true);
     await act(host, "start");
@@ -118,7 +118,7 @@ async function checkReconnect(page) {
     await act(native, "topic_vote", ["food"]);
     for (const p of [guest, observer]) {
       await p.getByRole("button", { name: "Food", exact: true }).click();
-      await p.getByRole("button", { name: "Lock my vote", exact: true }).click();
+      await p.getByRole("button", { name: "Lock my votes", exact: true }).click();
     }
     // The host deals on its own once the last topic ballot locks; a manual
     // begin_round here races that and loses whenever the scheduler wins.
@@ -134,7 +134,7 @@ async function checkReconnect(page) {
       .getByRole("button", { name: "Reveal my role", exact: true })
       .waitFor();
     await page
-      .locator(".role-flip")
+      .locator(".v2-role")
       .evaluate((el) => el.setAttribute("data-connection-check", "role"));
     nativeOnline = false;
     await guest.close();
@@ -158,7 +158,7 @@ async function checkReconnect(page) {
     await call("state", { session_id: native.session_id });
     assert(
       (await page
-        .locator('.role-flip[data-connection-check="role"]')
+        .locator('.v2-role[data-connection-check="role"]')
         .count()) === 1,
       "Another player's disconnect remounted the host role screen",
     );
@@ -176,19 +176,18 @@ async function checkReconnect(page) {
       .getByRole("button", { name: "Hide my role", exact: true })
       .click();
     assert(
-      await observer
-        .locator(".role-back")
-        .evaluate((el) => el.childElementCount === 0),
+      (await observer.locator(".v2-word,.v2-role-card,.secret-word").count())===0,
       "Role could not be hidden while another player was offline",
     );
     await page.waitForTimeout(500);
     await page.screenshot({
       path: "output/playwright/disconnected-role-mobile.png",
     });
+    await page.getByRole("button",{name:"Players",exact:true}).click();
     await page
-      .getByRole("button", { name: "Show invitation QR code", exact: true })
+      .getByRole("button", { name: "Show invitation", exact: true })
       .click();
-    await page.getByRole("dialog").waitFor();
+    await page.getByRole("dialog",{name:"Bring everyone together"}).waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({
       path: "output/playwright/reconnect-paused-qr.png",
@@ -210,13 +209,7 @@ async function checkReconnect(page) {
       "QR rescan duplicated the player",
     );
     assert(
-      await guest
-        .locator(".role-back")
-        .evaluate(
-          (el) =>
-            el.getAttribute("aria-hidden") === "true" &&
-            el.childElementCount === 0,
-        ),
+      (await guest.locator(".v2-word,.v2-role-card,.secret-word").count())===0,
       "Reconnect exposed the private card",
     );
     await guest
@@ -276,13 +269,13 @@ async function checkReconnect(page) {
       .filter({ hasText: "Mia" })
       .waitFor({ timeout: 20000 });
     await observer
-      .locator(".player-row")
+      .locator(".v2-seat-box")
       .filter({ hasText: "Mia" })
-      .locator(".player-connection-label")
+      .getByText("Reconnecting…")
       .waitFor();
     assert(
       await page
-        .getByRole("button", { name: /^(Open voting|Waiting for everyone)$/ })
+        .getByRole("button", { name: "Open the vote" })
         .isDisabled(),
       "Voting could advance while a player was disconnected",
     );
@@ -299,20 +292,20 @@ async function checkReconnect(page) {
     await act(native, "vote_ready", true);
     for (const p of [guest, observer]) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
     await act(host, "open_vote");
-    await observer.locator(".ballot-row").filter({ hasText: "Sam" }).click();
+    await observer.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await observer
-      .getByRole("button", { name: "Confirm vote", exact: true })
+      .getByRole("button", { name: "Lock my vote", exact: true })
       .click();
     await observer
       .getByRole("heading", { name: "Your vote is locked", exact: true })
       .waitFor();
-    await page.locator(".ballot-row").filter({ hasText: "Sam" }).click();
+    await page.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await page
-      .locator(".ballot-list")
+      .locator(".v2-scene")
       .evaluate((el) => el.setAttribute("data-connection-check", "ballot"));
-    await guest.locator(".ballot-row").filter({ hasText: "Sam" }).click();
+    await guest.locator("button.v2-tag-button").filter({ hasText: "Sam" }).click();
     await guest
-      .getByRole("button", { name: "Confirm vote", exact: true })
+      .getByRole("button", { name: "Lock my vote", exact: true })
       .click();
     await guest
       .getByRole("heading", { name: "Your vote is locked", exact: true })
@@ -328,20 +321,20 @@ async function checkReconnect(page) {
       .waitFor();
     assert(
       (await page
-        .locator('.ballot-list[data-connection-check="ballot"]')
+        .locator('.v2-scene[data-connection-check="ballot"]')
         .count()) === 1,
       "Disconnect remounted the ballot",
     );
     assert(
       (await page
-        .locator(".ballot-row")
+        .locator("button.v2-tag-button")
         .filter({ hasText: "Sam" })
         .getAttribute("aria-pressed")) === "true",
       "Disconnect cleared the selected vote",
     );
     assert(
       await page
-        .getByRole("button", { name: "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .isDisabled(),
       "A paused ballot was still submittable",
     );
@@ -460,7 +453,7 @@ async function checkReconnect(page) {
       .waitFor({ state: "hidden" });
     assert(
       await page
-        .getByRole("button", { name: "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .isEnabled(),
       "Voting did not resume after reconnection",
     );

@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-12-07, version 1.3.4.
+Last checked against the code: 2026-12-18, version 2.0.0.
 
 ## Words players see
 
@@ -21,13 +21,16 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 | Drink or Dare | Drink/Dare, punishment, penalty | What losers choose after a round |
 | Bet | Stake, wager | Points a player backs their vote with |
 | Imposter side / Civilian side | Crew, town, innocents | The two sides of the cast |
+| Look | Character, avatar, skin | The character a player plays as (§1). Never a role. |
 
 ## 1. Party and session
 
 - **3–12 players.** Starting needs at least 3; a 13th can't join (`game.rs` `join`). Names are 1–28 characters.
 - **The host's phone owns the game.** State lives in host memory; guests poll. Ending the host process ends the party.
-- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests on 1.3.4 or later can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
-- **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
+- **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, look, Ready to vote, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
+- **Looks:** each player plays as one of 12 looks (`LOOKS`, `game.rs`), and no two players in a party share one. Joining (and creating the party) gives you a random free look. In the lobby you can switch to any free look (`look` action). A player who leaves frees theirs. Looks don't change roles, votes or points.
+- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
+- **Same version to join:** an installed guest must run the same release line as the host (`GAMEPLAY_VERSION`, `network.rs`). A 1.3.x app is told to update and can join in the browser instead.
 - **Session target:** 10, 15, 20, 25 or 30 points, set in the lobby. It locks when the first round starts.
 - **Ending a session:** after a round is scored, if anyone reached the target, the highest score wins. Ties share the win, unless Cardboard Crown breaks them (§8). The phase goes to `session_complete`.
 - **New session:** resets points, pending reports and the card session (hands, Golden odds, deck). It keeps players, settings and role history.
@@ -139,7 +142,7 @@ Every ballot names a player (`player_id`, never yourself) plus a bet from 0 to 3
 **Drink or Dare:**
 - The queue is shuffled. Each player picks Drink or Dare.
 - A Dare gets a random connected player as the dare giver. The host can swap the giver or skip a turn.
-- The app holds no dare text. Skipping never changes points.
+- The engine holds no dare text: the giver says the dare out loud. Their phone can offer an idea from a short built-in list (`src/v2/dares.ts`), shown to them only. Skipping never changes points.
 
 **Reports:**
 - On Results, each player can lock a list of other players to report.
@@ -213,6 +216,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - **Underdogs** (from the session's 3rd scored round): at least ⌈target ÷ 3⌉ behind the top score at the start of the round, so 15→5, 20→7, 25→9, 30→10.
   - They draw free, may bet 3 whatever their points, and a winning bet pays +1.
   - Losing a bet bigger than your points sends you to Drink or Dare.
+- **Standings** show the Leader, Underdogs, Bounty and how Underdogs work only while cards could run next round: switched on and 6+ players still in the party (`power.rs` `standing`, null otherwise). The note counts scored rounds this session (`starts_in`), not the round number on screen.
 - **Rising Bounty:** if any leader lost the round, everyone who isn't a leader and didn't lose gets the Bounty (a Golden Pardon counts as not losing). Underdogs who lost don't. It starts at +1, grows +1 for each round the same leaders survive (cap +3), and resets to +1 after it pays or when the lead changes.
 
 ## 8. Every card, as coded
@@ -265,6 +269,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - Classic, Act It, Sound Only, Two Truths and a Lie, If It Could Talk, Sell It.
 - Each must have enough words in the enabled topics. The rule is drawn with weights `1/(1+gap)²`, halved for last round's rule.
 - Act It and Sound Only are in person: no typed clues, and an optional Performed mark.
+- Every other rule (Classic, Two Truths and a Lie, If It Could Talk, Sell It) keeps the typed clue board (`clue` refuses only `GameMode::nonverbal`).
 
 **Word deck** (`selection.rs`, `history.rs`):
 - Played words are saved on the host device across sessions and restarts.

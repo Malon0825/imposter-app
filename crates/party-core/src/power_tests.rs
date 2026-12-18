@@ -478,7 +478,7 @@ fn paid_draw_and_bet_stay_in_the_recap_through_the_final_view() {
 
     let reveal = g.round.reveal_at.unwrap();
     g.advance_reveals(reveal);
-    let verdict = &g.view(&host)["verdict"];
+    let verdict = g.view(&host)["verdict"].clone();
     let round_delta = verdict["my_round_delta"].as_i64().unwrap();
     assert_eq!(round_delta, verdict["my_delta"].as_i64().unwrap() - 2);
     g.advance_reveals(reveal + PERSONAL_BEAT);
@@ -491,6 +491,8 @@ fn paid_draw_and_bet_stay_in_the_recap_through_the_final_view() {
     assert_eq!(settled["after"], 5 + round_delta);
     let lines = settled["lines"].as_array().unwrap();
     assert!(lines.iter().any(|line| line["kind"] == "bet" && line["points"] != 0));
+    let bet_line = lines.iter().find(|line| line["kind"] == "bet").unwrap();
+    assert_eq!(verdict["my_bet"], bet_line["points"], "the verdict carries the viewer's own bet result");
     assert_eq!(lines.iter().map(|line| line["points"].as_i64().unwrap()).sum::<i64>(), round_delta);
 
     act(&mut g, &host, "punish", Value::Null).unwrap();
@@ -534,6 +536,41 @@ fn card_awards_land_in_the_score_breakdown() {
 }
 
 #[test]
+fn standings_explain_when_underdogs_start_and_how_far_behind() {
+    let mut g = party();
+    let host = g.host.clone();
+    let gap = cards::underdog_gap(g.target_score);
+    let view = g.view(&host);
+    assert_eq!(view["cards"]["standing"]["gap"], json!(gap));
+    assert_eq!(view["cards"]["standing"]["starts_in"], json!(2), "no rounds scored: two to go");
+    g.cards.rounds = 1;
+    assert_eq!(g.view(&host)["cards"]["standing"]["starts_in"], json!(1));
+    g.cards.rounds = 2;
+    let ids: Vec<String> = g.players.iter().map(|p| p.id.clone()).collect();
+    for (i, p) in g.players.iter_mut().enumerate() {
+        p.points = if i == 0 { gap + 1 } else { 1 };
+    }
+    let view = g.view(&host);
+    assert_eq!(view["cards"]["standing"]["starts_in"], json!(0), "the next round is round 3");
+    let under = view["cards"]["standing"]["underdogs"].as_array().unwrap().len();
+    assert_eq!(under, ids.len() - 1, "everyone a gap behind the leader is an Underdog");
+}
+
+#[test]
+fn standings_show_no_comeback_when_cards_could_not_run() {
+    let mut g = party();
+    let host = g.host.clone();
+    assert!(g.view(&host)["cards"]["standing"].is_object(), "six players with cards on");
+    // Five players: cards can't run, so no Leader, Underdog or Bounty.
+    let last = g.players.last().unwrap().id.clone();
+    g.players.iter_mut().find(|p| p.id == last).unwrap().left = true;
+    assert!(g.view(&host)["cards"]["standing"].is_null());
+    g.players.iter_mut().find(|p| p.id == last).unwrap().left = false;
+    act(&mut g, &host, "power_cards", json!(false)).unwrap();
+    assert!(g.view(&host)["cards"]["standing"].is_null(), "cards switched off");
+}
+
+#[test]
 fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     let mut g = party();
     let imp = to_roles(&mut g);
@@ -554,6 +591,9 @@ fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     assert!(g.round.scores[&imp].base > 0, "scored as if they escaped");
     assert!(!g.round.queue.contains(&imp));
     assert!(g.cards.hands[&imp].is_empty(), "Last Word is spent");
+    let at = g.round.reveal_at.unwrap();
+    g.advance_reveals(at);
+    assert_eq!(g.view(&host)["verdict"]["last_word"], json!(true), "the verdict says the Imposter was saved");
 }
 
 #[test]

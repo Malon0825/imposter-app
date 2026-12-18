@@ -28,7 +28,7 @@ export function CardFace({
   if (!c) return null;
   const style = width ? ({ "--w": `${width}px` } as CSSProperties) : undefined;
   return (
-    <div className={`pc-card ${size} ${c.tier} ${state}`} style={style} role="img" aria-label={`${c.name}, ${c.tier}`}>
+    <div className={`pc-card illustrated ${size} ${c.tier} ${state}`} style={style} role="img" aria-label={`${c.name}, ${c.tier}`}>
       <div className="pc-face">
         <div className="pc-top">
           <span className={`pc-win ${state === "playable" ? "now" : ""}`}>{windowLabel(c)}</span>

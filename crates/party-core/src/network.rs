@@ -251,7 +251,7 @@ fn party_address(address: &str) -> GameResult<Ipv4Addr> {
     }
     Ok(ip)
 }
-const GAMEPLAY_VERSION: &str = "power-cards-ready-vote";
+const GAMEPLAY_VERSION: &str = "table-2.0";
 const UPDATE_GUEST: &str =
     "Update Imposter to join this party, or open the invitation in your browser.";
 
@@ -819,6 +819,16 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Browser guests send the version from src/api.ts; it must match the host's
+    // or every browser guest is told to reload.
+    #[test]
+    fn browser_client_sends_the_host_gameplay_version() {
+        let api = include_str!("../../../src/api.ts");
+        assert!(
+            api.contains(&format!("\"X-Imposter-Gameplay\": \"{GAMEPLAY_VERSION}\"")),
+            "src/api.ts must send X-Imposter-Gameplay: {GAMEPLAY_VERSION}"
+        );
+    }
     // The host advances timed stages on its own schedule, so tests poll for them.
     pub(crate) async fn wait_phase(session: &Session, phase: &str) -> Value {
         for _ in 0..120 {
@@ -894,7 +904,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(outdated.status(), StatusCode::BAD_REQUEST);
-        // A 1.3.2 client can neither join nor act in a ready-gated game.
+        // A 1.3.x client can neither join nor act in a 2.0 game.
         let client = invited.client().unwrap();
         for (route, body) in [
             ("join", json!({"admission":invited.admission,"name":"Old"})),
@@ -902,7 +912,7 @@ mod tests {
         ] {
             let refused = client
                 .post(format!("{}{route}", invited.endpoint))
-                .header("X-Imposter-Gameplay", "power-cards-v1")
+                .header("X-Imposter-Gameplay", "power-cards-ready-vote")
                 .bearer_auth(&host.token)
                 .json(&body)
                 .send()

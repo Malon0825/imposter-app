@@ -60,7 +60,7 @@ async function smokeInstalledHost(page) {
     await p
       .getByRole("heading", { name: "Offline friends", exact: true })
       .waitFor();
-    await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+    await p.getByRole("button", { name: "I'm ready", exact: true }).click();
     const s = await p.evaluate(() =>
       JSON.parse(localStorage.getItem("imposter.web.session.v1")),
     );
@@ -72,7 +72,7 @@ async function smokeInstalledHost(page) {
   for (const g of guests) {
     await g.page.getByRole("button", { name: "Food", exact: true }).click();
     await g.page
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
   }
   const started = await waitPhase("roles");
@@ -88,10 +88,11 @@ async function smokeInstalledHost(page) {
     await g.page
       .getByRole("button", { name: "Reveal my role", exact: true })
       .click();
-    await g.page.waitForTimeout(500);
+    await g.page.getByRole("button",{name:/^See my/}).click();
+    await g.page.locator(".v2-word").waitFor();
     if (
       await g.page
-        .getByRole("heading", { name: "You are the imposter", exact: true })
+        .getByRole("heading", { name: "Imposter", exact: true })
         .count()
     )
       imposter = g.id;
@@ -116,9 +117,9 @@ async function smokeInstalledHost(page) {
   for (const g of guests) {
     const target = g.id === imposter ? info.host : imposter;
     const name = voting.players.find((p) => p.id === target).name;
-    await g.page.locator(".ballot-row").filter({ hasText: name }).click();
+    await g.page.locator("button.v2-tag-button").filter({ hasText: name }).click();
     await g.page
-      .getByRole("button", { name: "Confirm vote", exact: true })
+      .getByRole("button", { name: "Lock my vote", exact: true })
       .click();
   }
   const result = await waitPhase("results");
@@ -144,7 +145,7 @@ async function smokeInstalledHost(page) {
   }
   for (const g of guests)
     await g.page
-      .getByRole("heading", { name: "The standings", exact: true })
+      .getByRole("heading", { name: "Standings", exact: true })
       .waitFor();
   await call("host-action", { kind: "end" });
   for (const g of guests) {

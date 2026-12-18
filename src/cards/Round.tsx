@@ -3,10 +3,8 @@
 // host's switch. The hand itself lives in Hand.tsx.
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { MotionSheet } from "../motion-ui";
-import { MOTION } from "../motion";
-import { play as playSound } from "../sound";
 import { Stamp, Type } from "../theme";
 import type { CastRole, View } from "../types";
 import { CardBack, CardDetailBody, CardFace } from "./Card";
@@ -25,33 +23,6 @@ const ROLE_NAME: Record<CastRole, string> = {
   decoy: "Decoy",
   gambler: "Gambler",
 };
-
-/** Counts down from a host deadline in whole seconds. */
-function useCountdown(remainingMs: number | null | undefined, key: unknown) {
-  const [left, setLeft] = useState(remainingMs ?? 0);
-  useEffect(() => {
-    if (remainingMs == null) return;
-    const end = Date.now() + remainingMs;
-    setLeft(remainingMs);
-    const t = window.setInterval(() => setLeft(Math.max(0, end - Date.now())), 200);
-    return () => window.clearInterval(t);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return left;
-}
-
-function Ring({ leftMs, totalMs }: { leftMs: number; totalMs: number }) {
-  const r = 27;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="pc-ring" role="timer" aria-label={`${Math.ceil(leftMs / 1000)} seconds left`}>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="bg" cx="32" cy="32" r={r} />
-        <circle className="fg" cx="32" cy="32" r={r} strokeDasharray={c} strokeDashoffset={c * (1 - leftMs / totalMs)} />
-      </svg>
-      <b>{Math.ceil(leftMs / 1000)}</b>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- the plays strip and public effects
 
@@ -262,36 +233,6 @@ export function ColdFeet({ view, send, busy }: { view: View; send: (k: string, v
   );
 }
 
-// ---------------------------------------------------------------- the Last Word
-
-export function LastWordScreen({ view, send, busy, who }: { view: View; send: (k: string, v?: unknown) => void; busy: boolean; who: Who }) {
-  const lw = view.cards?.mine.last_word;
-  const left = useCountdown(lw?.remaining_ms, view.revision > 0 && !!lw);
-  if (!lw)
-    return (
-      <div className="center-stage">
-        <Type>Power card · Last Word</Type>
-        <h1>One last word.</h1>
-        <p className="muted">Someone gets a final chance. Results in a moment.</p>
-      </div>
-    );
-  return (
-    <div className="pc-last-word">
-      <Type className="center">Last Word · private</Type>
-      <h1 className="center">Caught. Name the real word.</h1>
-      <p className="muted center">Right, and you and your Accomplice score as if you escaped.</p>
-      <div className="pc-last-word-options">
-        {lw.options.map((w) => (
-          <button key={w} type="button" className="button outline" disabled={busy} onClick={() => send("last_word", w)}>
-            {w}
-          </button>
-        ))}
-      </div>
-      <p className="muted center compact">{Math.ceil(left / 1000)} s</p>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- switches
 
 export function PowerCardsSwitch({ view, send, busy }: { view: View; send: (k: string, v?: unknown) => void; busy: boolean }) {
@@ -301,7 +242,7 @@ export function PowerCardsSwitch({ view, send, busy }: { view: View; send: (k: s
     <div className="round-settings-toggle kickoff-toggle pc-switch">
       <span>
         <strong>Power cards</strong>
-        <small>{enough ? "Draw, hold and play cards. From next round." : "Needs 6 or more players."}</small>
+        <small>{!enough ? "Needs 6 or more players." : view.phase === "lobby" ? "Draw, hold and play cards." : "Draw, hold and play cards. From next round."}</small>
       </span>
       <button type="button" className="rule-switch" role="switch" aria-label="Power cards" aria-checked={on} disabled={busy} onClick={() => send("power_cards", !on)} />
     </div>

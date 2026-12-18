@@ -44,32 +44,34 @@ async function fullCastSmoke(hostPage) {
         pages.push(page);
       }
       const [hostTab] = pages;
-      await Promise.all(pages.slice(1).map((page) => button(page, "I’m ready").click()));
+      await Promise.all(pages.slice(1).map((page) => button(page, "I'm ready").click()));
+      await button(hostTab,"How to play").click();
       await hostTab.locator(".cast-lineup").waitFor();
       const shown = await hostTab.locator(".cast-lineup li strong").allTextContents();
       assert(shown.map((s) => s.replace(/ ×\d+$/, "")).join() === lineup[size].join(), `Lineup at ${size}: ${shown}`);
       await capture(hostTab, `${size}-lobby`);
-      await button(hostTab, "Start round").click();
+      await button(hostTab,"Close").click();
+      await button(hostTab, "Start the session").click();
 
       // Topic vote, then each player meets their role before the card.
-      await hostTab.getByRole("heading", { name: "What should we play?", exact: true }).waitFor({ timeout: 15000 });
+      await hostTab.getByRole("heading", { name: "Pick your topics", exact: true }).waitFor({ timeout: 15000 });
       const vote = (await call("state", { session_id: host.session_id })).topic_vote;
       const topic = (await call("catalog", {})).find((entry) => entry.id === vote.available_topics[0]).name;
       await Promise.all(pages.map(async (page) => {
         await button(page, topic).click();
-        await button(page, "Lock my vote").click();
+        await button(page, "Lock my votes").click();
       }));
       const roles = [];
       for (const page of pages) {
         await button(page, "Reveal my role").click({ timeout: 15000 });
-        const role = await page.locator(".role-stage-name").textContent().then((s) => s.trim());
-        const goal = (await page.locator(".role-stage-goal").innerText()).trim();
+        const role = await page.locator(".v2-role-card h1").textContent().then((s) => s.trim());
+        const goal = (await page.locator(".role-goal").innerText()).trim();
         roles.push(role);
         if (role === "Decoy") assert((goal === "Pull votes onto yourself.") === (size < 5), `Decoy goal at ${size}: ${goal}`);
         if (role === "Judge") assert(goal.includes("counts twice") === (size >= 6), `Judge goal at ${size}: ${goal}`);
         await capture(page, `${size}-${role.toLowerCase()}-stage`);
         await page.getByRole("button", { name: /^See my/ }).click();
-        await page.locator(".role-title").waitFor();
+        await page.locator(".v2-role-name").waitFor();
         await capture(page, `${size}-${role.toLowerCase()}-card`);
         await button(page, "Hide & ready").click();
       }
@@ -78,27 +80,27 @@ async function fullCastSmoke(hostPage) {
       assert(dealt === want.sort().join(), `Dealt at ${size}: ${roles}`);
 
       for (const page of pages.slice(1)) await button(page, "Ready to vote").click();
-      await button(hostTab, "Open voting").click();
+      await button(hostTab, "Open the vote").click();
       for (const [index, page] of pages.entries()) {
         const role = roles[index];
-        await page.locator(".ballot-row, .crew-ballot").first().waitFor();
+        await page.locator("button.v2-tag-button").first().waitFor();
         if (await page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-          await page.getByRole("group", { name: "Your accomplice?" }).locator("button:not([disabled])").first().click();
-          await page.getByRole("group", { name: "The decoy?" }).locator("button:not([disabled])").first().click();
+          await page.locator("button.v2-tag-button").first().click();
+          await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         } else {
-          await page.locator(".ballot-row:not([disabled])").first().click();
+          await page.locator("button.v2-tag-button:not([disabled])").first().click();
           if (role === "Detective")
-            await page.getByRole("group", { name: "Who’s the accomplice?" }).locator("button:not([disabled])").last().click();
+            await page.locator("button.v2-tag-button").filter({hasNotText:/Your suspect|Accomplice/}).last().click();
         }
         if (index === 0) await capture(page, `${size}-${role.toLowerCase()}-ballot`);
-        await button(page, "Confirm vote").click();
+        await button(page, "Lock my vote").click();
         // The last ballot resolves the round, so that voter goes straight to their result.
         if (index < size - 1) await page.getByRole("heading", { name: "Your vote is locked", exact: true }).waitFor();
       }
-      await Promise.all(pages.map((page) => page.locator(".personal-stage").waitFor({ timeout: 15000 })));
+      await Promise.all(pages.map((page) => page.locator(".v2-recap").waitFor({ timeout: 15000 })));
       await capture(pages.at(-1), `${size}-${roles.at(-1).toLowerCase()}-personal`);
       await button(hostTab, "See the room").click();
-      await hostTab.locator(".everyone-results").waitFor({ timeout: 20000 });
+      await hostTab.locator(".rr").waitFor({ timeout: 20000 });
       await capture(hostTab, `${size}-results`);
       const view = await call("state", { session_id: host.session_id });
       assert(view.phase === "results" && Object.keys(view.result.cast.roles).length === size, `Results at ${size}`);

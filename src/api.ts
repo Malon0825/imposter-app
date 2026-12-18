@@ -102,7 +102,7 @@ function browserHeaders(
 ): Record<string, string> {
   const headers: Record<string, string> = {
     "X-Imposter-Client": "web-v1",
-    "X-Imposter-Gameplay": "power-cards-ready-vote",
+    "X-Imposter-Gameplay": "table-2.0",
   };
   if (credentials) {
     headers.Authorization = `Bearer ${credentials.token}`;

@@ -1,6 +1,8 @@
 export interface Player {
   id: string;
   name: string;
+  /** One of the 12 looks (src/v2/looks.ts); never shared in a party. */
+  look: string;
   ready: boolean;
   connected: boolean;
   left: boolean;
@@ -59,11 +61,15 @@ export interface RoundVerdict {
   imposter_id: string;
   escaped: boolean;
   tied: boolean;
+  /** The caught Imposter's Last Word: true if they named the real word. */
+  last_word?: boolean | null;
   /** The viewer's own result; everyone else's opens with the recap. */
   my_outcome?: RoundOutcome | null;
   my_delta?: number | null;
   /** Change since the start of the round, including any paid draw. */
   my_round_delta?: number | null;
+  /** The viewer's own bet result this round (negative: a lost bet). */
+  my_bet?: number | null;
   my_role?: CastRole | null;
 }
 
@@ -116,7 +122,8 @@ export interface CardsView {
   /** Results: what each Underdog got from the Bounty, if it paid. */
   bounty_paid?: number | null;
   /** The next round's leaders, Underdogs and Bounty, from the scores now. */
-  standing?: { leaders: string[]; underdogs: string[]; bounty: number | null };
+  /** Null when cards couldn't run next round (off, or under 6 players). */
+  standing?: { leaders: string[]; underdogs: string[]; bounty: number | null; /** Points behind the top score that make an Underdog. */ gap?: number; /** Scored rounds until Underdogs start (0: they count now). */ starts_in?: number } | null;
   /** Session complete: every card played this session. */
   story?: { plays: StoryPlay[]; comeback: Record<string, number> } | null;
   stamps: { verdict: CardVerdict; by: string | null; on: string | null; bluff: boolean }[];

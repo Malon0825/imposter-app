@@ -37,7 +37,7 @@ async function reconnectAfterQrRescan(page) {
     const oldTab = await openJoin(original);
     await join(oldTab);
     await oldTab
-      .getByRole("button", { name: "I’m ready", exact: true })
+      .getByRole("button", { name: "I'm ready", exact: true })
       .waitFor();
     const before = await saved(oldTab);
     const returning = await openJoin(fresh);
@@ -76,7 +76,7 @@ async function reconnectAfterQrRescan(page) {
       },
     });
     await returning
-      .getByRole("button", { name: "I’m ready", exact: true })
+      .getByRole("button", { name: "I'm ready", exact: true })
       .waitFor();
     const after = await saved(returning);
     if (

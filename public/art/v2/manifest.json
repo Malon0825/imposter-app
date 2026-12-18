@@ -1,0 +1,1515 @@
+{
+ "version": 1,
+ "files": {
+  "beret-caught.webp": {
+   "bytes": 117934,
+   "w": 720,
+   "h": 1080
+  },
+  "beret-cheer.webp": {
+   "bytes": 119754,
+   "w": 720,
+   "h": 1080
+  },
+  "beret-portrait.webp": {
+   "bytes": 21012,
+   "w": 320,
+   "h": 320
+  },
+  "beret-seat.webp": {
+   "bytes": 62624,
+   "w": 480,
+   "h": 720
+  },
+  "beret-talk.webp": {
+   "bytes": 67402,
+   "w": 480,
+   "h": 720
+  },
+  "bowtie-caught.webp": {
+   "bytes": 118870,
+   "w": 720,
+   "h": 1080
+  },
+  "bowtie-cheer.webp": {
+   "bytes": 123940,
+   "w": 720,
+   "h": 1080
+  },
+  "bowtie-portrait.webp": {
+   "bytes": 19506,
+   "w": 320,
+   "h": 320
+  },
+  "bowtie-seat.webp": {
+   "bytes": 64024,
+   "w": 480,
+   "h": 720
+  },
+  "bowtie-talk.webp": {
+   "bytes": 60008,
+   "w": 480,
+   "h": 720
+  },
+  "brooch-caught.webp": {
+   "bytes": 93928,
+   "w": 720,
+   "h": 1080
+  },
+  "brooch-cheer.webp": {
+   "bytes": 98870,
+   "w": 720,
+   "h": 1080
+  },
+  "brooch-portrait.webp": {
+   "bytes": 21950,
+   "w": 320,
+   "h": 320
+  },
+  "brooch-seat.webp": {
+   "bytes": 57052,
+   "w": 480,
+   "h": 720
+  },
+  "brooch-talk.webp": {
+   "bytes": 57676,
+   "w": 480,
+   "h": 720
+  },
+  "card-anonymous-tip-sm.webp": {
+   "bytes": 11718,
+   "w": 208,
+   "h": 208
+  },
+  "card-anonymous-tip.webp": {
+   "bytes": 58846,
+   "w": 600,
+   "h": 600
+  },
+  "card-back-sm.webp": {
+   "bytes": 12070,
+   "w": 139,
+   "h": 208
+  },
+  "card-back.webp": {
+   "bytes": 165272,
+   "w": 600,
+   "h": 900
+  },
+  "card-bluff-card-sm.webp": {
+   "bytes": 15752,
+   "w": 208,
+   "h": 208
+  },
+  "card-bluff-card.webp": {
+   "bytes": 64404,
+   "w": 600,
+   "h": 600
+  },
+  "card-borrowed-hint-sm.webp": {
+   "bytes": 14472,
+   "w": 208,
+   "h": 208
+  },
+  "card-borrowed-hint.webp": {
+   "bytes": 89516,
+   "w": 600,
+   "h": 600
+  },
+  "card-cardboard-crown-sm.webp": {
+   "bytes": 13496,
+   "w": 208,
+   "h": 208
+  },
+  "card-cardboard-crown.webp": {
+   "bytes": 64076,
+   "w": 600,
+   "h": 600
+  },
+  "card-clean-hands-sm.webp": {
+   "bytes": 9196,
+   "w": 208,
+   "h": 208
+  },
+  "card-clean-hands.webp": {
+   "bytes": 38756,
+   "w": 600,
+   "h": 600
+  },
+  "card-cold-feet-sm.webp": {
+   "bytes": 16058,
+   "w": 208,
+   "h": 208
+  },
+  "card-cold-feet.webp": {
+   "bytes": 93832,
+   "w": 600,
+   "h": 600
+  },
+  "card-cover-story-sm.webp": {
+   "bytes": 15180,
+   "w": 208,
+   "h": 208
+  },
+  "card-cover-story.webp": {
+   "bytes": 74472,
+   "w": 600,
+   "h": 600
+  },
+  "card-crown-heist-sm.webp": {
+   "bytes": 15694,
+   "w": 208,
+   "h": 208
+  },
+  "card-crown-heist.webp": {
+   "bytes": 68278,
+   "w": 600,
+   "h": 600
+  },
+  "card-decoy-contract-sm.webp": {
+   "bytes": 14726,
+   "w": 208,
+   "h": 208
+  },
+  "card-decoy-contract.webp": {
+   "bytes": 78460,
+   "w": 600,
+   "h": 600
+  },
+  "card-double-or-nothing-sm.webp": {
+   "bytes": 16218,
+   "w": 208,
+   "h": 208
+  },
+  "card-double-or-nothing.webp": {
+   "bytes": 74424,
+   "w": 600,
+   "h": 600
+  },
+  "card-frame-common.webp": {
+   "bytes": 33644,
+   "w": 600,
+   "h": 900
+  },
+  "card-frame-golden.webp": {
+   "bytes": 34950,
+   "w": 600,
+   "h": 900
+  },
+  "card-frame-rare.webp": {
+   "bytes": 33200,
+   "w": 600,
+   "h": 900
+  },
+  "card-golden-ballot-sm.webp": {
+   "bytes": 11278,
+   "w": 208,
+   "h": 208
+  },
+  "card-golden-ballot.webp": {
+   "bytes": 47284,
+   "w": 600,
+   "h": 600
+  },
+  "card-golden-pardon-sm.webp": {
+   "bytes": 15096,
+   "w": 208,
+   "h": 208
+  },
+  "card-golden-pardon.webp": {
+   "bytes": 65000,
+   "w": 600,
+   "h": 600
+  },
+  "card-heavy-vote-sm.webp": {
+   "bytes": 12388,
+   "w": 208,
+   "h": 208
+  },
+  "card-heavy-vote.webp": {
+   "bytes": 66652,
+   "w": 600,
+   "h": 600
+  },
+  "card-jackpot-sm.webp": {
+   "bytes": 15116,
+   "w": 208,
+   "h": 208
+  },
+  "card-jackpot.webp": {
+   "bytes": 71210,
+   "w": 600,
+   "h": 600
+  },
+  "card-last-word-sm.webp": {
+   "bytes": 9096,
+   "w": 208,
+   "h": 208
+  },
+  "card-last-word.webp": {
+   "bytes": 36512,
+   "w": 600,
+   "h": 600
+  },
+  "card-late-arrival-sm.webp": {
+   "bytes": 13824,
+   "w": 208,
+   "h": 208
+  },
+  "card-late-arrival.webp": {
+   "bytes": 68274,
+   "w": 600,
+   "h": 600
+  },
+  "card-lawyer-up-sm.webp": {
+   "bytes": 14414,
+   "w": 208,
+   "h": 208
+  },
+  "card-lawyer-up.webp": {
+   "bytes": 77918,
+   "w": 600,
+   "h": 600
+  },
+  "card-master-key-sm.webp": {
+   "bytes": 13636,
+   "w": 208,
+   "h": 208
+  },
+  "card-master-key.webp": {
+   "bytes": 60020,
+   "w": 600,
+   "h": 600
+  },
+  "card-midas-touch-sm.webp": {
+   "bytes": 10344,
+   "w": 208,
+   "h": 208
+  },
+  "card-midas-touch.webp": {
+   "bytes": 44874,
+   "w": 600,
+   "h": 600
+  },
+  "card-objection-sm.webp": {
+   "bytes": 14104,
+   "w": 208,
+   "h": 208
+  },
+  "card-objection.webp": {
+   "bytes": 67546,
+   "w": 600,
+   "h": 600
+  },
+  "card-on-the-record-sm.webp": {
+   "bytes": 13480,
+   "w": 208,
+   "h": 208
+  },
+  "card-on-the-record.webp": {
+   "bytes": 55246,
+   "w": 600,
+   "h": 600
+  },
+  "card-opening-act-sm.webp": {
+   "bytes": 9418,
+   "w": 208,
+   "h": 208
+  },
+  "card-opening-act.webp": {
+   "bytes": 37690,
+   "w": 600,
+   "h": 600
+  },
+  "card-pocket-veto-sm.webp": {
+   "bytes": 11258,
+   "w": 208,
+   "h": 208
+  },
+  "card-pocket-veto.webp": {
+   "bytes": 53380,
+   "w": 600,
+   "h": 600
+  },
+  "card-private-eye-sm.webp": {
+   "bytes": 11284,
+   "w": 208,
+   "h": 208
+  },
+  "card-private-eye.webp": {
+   "bytes": 53092,
+   "w": 600,
+   "h": 600
+  },
+  "card-put-on-the-spot-sm.webp": {
+   "bytes": 9022,
+   "w": 208,
+   "h": 208
+  },
+  "card-put-on-the-spot.webp": {
+   "bytes": 40132,
+   "w": 600,
+   "h": 600
+  },
+  "card-rain-check-sm.webp": {
+   "bytes": 18442,
+   "w": 208,
+   "h": 208
+  },
+  "card-rain-check.webp": {
+   "bytes": 79934,
+   "w": 600,
+   "h": 600
+  },
+  "card-reshuffle-sm.webp": {
+   "bytes": 12998,
+   "w": 208,
+   "h": 208
+  },
+  "card-reshuffle.webp": {
+   "bytes": 60242,
+   "w": 600,
+   "h": 600
+  },
+  "card-robin-hood-sm.webp": {
+   "bytes": 14206,
+   "w": 208,
+   "h": 208
+  },
+  "card-robin-hood.webp": {
+   "bytes": 63996,
+   "w": 600,
+   "h": 600
+  },
+  "card-safety-net-sm.webp": {
+   "bytes": 16236,
+   "w": 208,
+   "h": 208
+  },
+  "card-safety-net.webp": {
+   "bytes": 77478,
+   "w": 600,
+   "h": 600
+  },
+  "card-sealed-alibi-sm.webp": {
+   "bytes": 10726,
+   "w": 208,
+   "h": 208
+  },
+  "card-sealed-alibi.webp": {
+   "bytes": 49162,
+   "w": 600,
+   "h": 600
+  },
+  "card-second-opinion-sm.webp": {
+   "bytes": 15976,
+   "w": 208,
+   "h": 208
+  },
+  "card-second-opinion.webp": {
+   "bytes": 69964,
+   "w": 600,
+   "h": 600
+  },
+  "card-shadow-sm.webp": {
+   "bytes": 14156,
+   "w": 208,
+   "h": 208
+  },
+  "card-shadow.webp": {
+   "bytes": 55130,
+   "w": 600,
+   "h": 600
+  },
+  "card-spotlight-sm.webp": {
+   "bytes": 15146,
+   "w": 208,
+   "h": 208
+  },
+  "card-spotlight.webp": {
+   "bytes": 65538,
+   "w": 600,
+   "h": 600
+  },
+  "card-turncoat-sm.webp": {
+   "bytes": 14388,
+   "w": 208,
+   "h": 208
+  },
+  "card-turncoat.webp": {
+   "bytes": 58554,
+   "w": 600,
+   "h": 600
+  },
+  "card-wiretap-sm.webp": {
+   "bytes": 16004,
+   "w": 208,
+   "h": 208
+  },
+  "card-wiretap.webp": {
+   "bytes": 68424,
+   "w": 600,
+   "h": 600
+  },
+  "card-word-count-sm.webp": {
+   "bytes": 5894,
+   "w": 208,
+   "h": 208
+  },
+  "card-word-count.webp": {
+   "bytes": 25690,
+   "w": 600,
+   "h": 600
+  },
+  "card-x-ray-sm.webp": {
+   "bytes": 20808,
+   "w": 208,
+   "h": 208
+  },
+  "card-x-ray.webp": {
+   "bytes": 99122,
+   "w": 600,
+   "h": 600
+  },
+  "carnation-caught.webp": {
+   "bytes": 92286,
+   "w": 720,
+   "h": 1080
+  },
+  "carnation-cheer.webp": {
+   "bytes": 98822,
+   "w": 720,
+   "h": 1080
+  },
+  "carnation-portrait.webp": {
+   "bytes": 17376,
+   "w": 320,
+   "h": 320
+  },
+  "carnation-seat.webp": {
+   "bytes": 44738,
+   "w": 480,
+   "h": 720
+  },
+  "carnation-talk.webp": {
+   "bytes": 47026,
+   "w": 480,
+   "h": 720
+  },
+  "cravat-caught.webp": {
+   "bytes": 105566,
+   "w": 720,
+   "h": 1080
+  },
+  "cravat-cheer.webp": {
+   "bytes": 109406,
+   "w": 720,
+   "h": 1080
+  },
+  "cravat-portrait.webp": {
+   "bytes": 21880,
+   "w": 320,
+   "h": 320
+  },
+  "cravat-seat.webp": {
+   "bytes": 58314,
+   "w": 480,
+   "h": 720
+  },
+  "cravat-talk.webp": {
+   "bytes": 60976,
+   "w": 480,
+   "h": 720
+  },
+  "end-crown.webp": {
+   "bytes": 56466,
+   "w": 1024,
+   "h": 1024
+  },
+  "end-podium.webp": {
+   "bytes": 38398,
+   "w": 1024,
+   "h": 683
+  },
+  "end-trophy.webp": {
+   "bytes": 126590,
+   "w": 1024,
+   "h": 1024
+  },
+  "fan-caught.webp": {
+   "bytes": 100918,
+   "w": 720,
+   "h": 1080
+  },
+  "fan-cheer.webp": {
+   "bytes": 110082,
+   "w": 720,
+   "h": 1080
+  },
+  "fan-portrait.webp": {
+   "bytes": 19690,
+   "w": 320,
+   "h": 320
+  },
+  "fan-seat.webp": {
+   "bytes": 55404,
+   "w": 480,
+   "h": 720
+  },
+  "fan-talk.webp": {
+   "bytes": 59212,
+   "w": 480,
+   "h": 720
+  },
+  "frame-civilian.webp": {
+   "bytes": 48788,
+   "w": 600,
+   "h": 900
+  },
+  "frame-imposter.webp": {
+   "bytes": 45882,
+   "w": 600,
+   "h": 900
+  },
+  "fx-confetti.webp": {
+   "bytes": 48360,
+   "w": 512,
+   "h": 512
+  },
+  "fx-dust.webp": {
+   "bytes": 2588,
+   "w": 128,
+   "h": 128
+  },
+  "glasses-caught.webp": {
+   "bytes": 87712,
+   "w": 720,
+   "h": 1080
+  },
+  "glasses-cheer.webp": {
+   "bytes": 90444,
+   "w": 720,
+   "h": 1080
+  },
+  "glasses-portrait.webp": {
+   "bytes": 16512,
+   "w": 320,
+   "h": 320
+  },
+  "glasses-seat.webp": {
+   "bytes": 46890,
+   "w": 480,
+   "h": 720
+  },
+  "glasses-talk.webp": {
+   "bytes": 51156,
+   "w": 480,
+   "h": 720
+  },
+  "hands-first-person.webp": {
+   "bytes": 42312,
+   "w": 1024,
+   "h": 683
+  },
+  "kit-chip.webp": {
+   "bytes": 26578,
+   "w": 512,
+   "h": 512
+  },
+  "kit-clipping.webp": {
+   "bytes": 41442,
+   "w": 768,
+   "h": 480
+  },
+  "kit-kraft-card.webp": {
+   "bytes": 94810,
+   "w": 768,
+   "h": 768
+  },
+  "kit-kraft-slip.webp": {
+   "bytes": 16300,
+   "w": 768,
+   "h": 192
+  },
+  "kit-leather.webp": {
+   "bytes": 4586,
+   "w": 512,
+   "h": 512
+  },
+  "kit-pedestal.webp": {
+   "bytes": 26996,
+   "w": 768,
+   "h": 384
+  },
+  "kit-plaque.webp": {
+   "bytes": 13748,
+   "w": 768,
+   "h": 192
+  },
+  "kit-ring.webp": {
+   "bytes": 24038,
+   "w": 512,
+   "h": 512
+  },
+  "kit-seal.webp": {
+   "bytes": 38178,
+   "w": 512,
+   "h": 512
+  },
+  "kit-stamp.webp": {
+   "bytes": 47460,
+   "w": 768,
+   "h": 320
+  },
+  "kit-tab.webp": {
+   "bytes": 14590,
+   "w": 512,
+   "h": 160
+  },
+  "kit-tray.webp": {
+   "bytes": 21654,
+   "w": 768,
+   "h": 192
+  },
+  "leather-caught.webp": {
+   "bytes": 123540,
+   "w": 720,
+   "h": 1080
+  },
+  "leather-cheer.webp": {
+   "bytes": 148162,
+   "w": 720,
+   "h": 1080
+  },
+  "leather-portrait.webp": {
+   "bytes": 22154,
+   "w": 320,
+   "h": 320
+  },
+  "leather-seat.webp": {
+   "bytes": 66442,
+   "w": 480,
+   "h": 720
+  },
+  "leather-talk.webp": {
+   "bytes": 66552,
+   "w": 480,
+   "h": 720
+  },
+  "monocle-caught.webp": {
+   "bytes": 99098,
+   "w": 720,
+   "h": 1080
+  },
+  "monocle-cheer.webp": {
+   "bytes": 98562,
+   "w": 720,
+   "h": 1080
+  },
+  "monocle-portrait.webp": {
+   "bytes": 24150,
+   "w": 320,
+   "h": 320
+  },
+  "monocle-seat.webp": {
+   "bytes": 75080,
+   "w": 480,
+   "h": 720
+  },
+  "monocle-talk.webp": {
+   "bytes": 58856,
+   "w": 480,
+   "h": 720
+  },
+  "moustache-caught.webp": {
+   "bytes": 101016,
+   "w": 720,
+   "h": 1080
+  },
+  "moustache-cheer.webp": {
+   "bytes": 102170,
+   "w": 720,
+   "h": 1080
+  },
+  "moustache-portrait.webp": {
+   "bytes": 21340,
+   "w": 320,
+   "h": 320
+  },
+  "moustache-seat.webp": {
+   "bytes": 58772,
+   "w": 480,
+   "h": 720
+  },
+  "moustache-talk.webp": {
+   "bytes": 56648,
+   "w": 480,
+   "h": 720
+  },
+  "newsboy-caught.webp": {
+   "bytes": 135572,
+   "w": 720,
+   "h": 1080
+  },
+  "newsboy-cheer.webp": {
+   "bytes": 145978,
+   "w": 720,
+   "h": 1080
+  },
+  "newsboy-portrait.webp": {
+   "bytes": 22248,
+   "w": 320,
+   "h": 320
+  },
+  "newsboy-seat.webp": {
+   "bytes": 73572,
+   "w": 480,
+   "h": 720
+  },
+  "newsboy-talk.webp": {
+   "bytes": 70932,
+   "w": 480,
+   "h": 720
+  },
+  "pearls-caught.webp": {
+   "bytes": 98754,
+   "w": 720,
+   "h": 1080
+  },
+  "pearls-cheer.webp": {
+   "bytes": 102508,
+   "w": 720,
+   "h": 1080
+  },
+  "pearls-portrait.webp": {
+   "bytes": 17392,
+   "w": 320,
+   "h": 320
+  },
+  "pearls-seat.webp": {
+   "bytes": 53254,
+   "w": 480,
+   "h": 720
+  },
+  "pearls-talk.webp": {
+   "bytes": 54228,
+   "w": 480,
+   "h": 720
+  },
+  "prop-ashtray.webp": {
+   "bytes": 22908,
+   "w": 512,
+   "h": 512
+  },
+  "prop-chips.webp": {
+   "bytes": 36272,
+   "w": 512,
+   "h": 512
+  },
+  "prop-dare-sm.webp": {
+   "bytes": 8260,
+   "w": 320,
+   "h": 320
+  },
+  "prop-dare.webp": {
+   "bytes": 14690,
+   "w": 512,
+   "h": 512
+  },
+  "prop-drink-sm.webp": {
+   "bytes": 15392,
+   "w": 320,
+   "h": 320
+  },
+  "prop-drink.webp": {
+   "bytes": 28464,
+   "w": 512,
+   "h": 512
+  },
+  "result-caught-sm.webp": {
+   "bytes": 20932,
+   "w": 320,
+   "h": 320
+  },
+  "result-caught.webp": {
+   "bytes": 37760,
+   "w": 512,
+   "h": 512
+  },
+  "result-correct-sm.webp": {
+   "bytes": 18164,
+   "w": 320,
+   "h": 320
+  },
+  "result-correct.webp": {
+   "bytes": 34112,
+   "w": 512,
+   "h": 512
+  },
+  "result-escaped-sm.webp": {
+   "bytes": 21686,
+   "w": 320,
+   "h": 320
+  },
+  "result-escaped.webp": {
+   "bytes": 39732,
+   "w": 512,
+   "h": 512
+  },
+  "result-spotted-sm.webp": {
+   "bytes": 17520,
+   "w": 320,
+   "h": 320
+  },
+  "result-spotted.webp": {
+   "bytes": 33382,
+   "w": 512,
+   "h": 512
+  },
+  "result-wrong-sm.webp": {
+   "bytes": 17870,
+   "w": 320,
+   "h": 320
+  },
+  "result-wrong.webp": {
+   "bytes": 35134,
+   "w": 512,
+   "h": 512
+  },
+  "role-accomplice-sm.webp": {
+   "bytes": 34912,
+   "w": 320,
+   "h": 320
+  },
+  "role-accomplice.webp": {
+   "bytes": 96670,
+   "w": 640,
+   "h": 640
+  },
+  "role-decoy-sm.webp": {
+   "bytes": 13280,
+   "w": 320,
+   "h": 320
+  },
+  "role-decoy.webp": {
+   "bytes": 39300,
+   "w": 640,
+   "h": 640
+  },
+  "role-detective-sm.webp": {
+   "bytes": 27484,
+   "w": 320,
+   "h": 320
+  },
+  "role-detective.webp": {
+   "bytes": 90670,
+   "w": 640,
+   "h": 640
+  },
+  "role-gambler-sm.webp": {
+   "bytes": 17808,
+   "w": 320,
+   "h": 320
+  },
+  "role-gambler.webp": {
+   "bytes": 44068,
+   "w": 640,
+   "h": 640
+  },
+  "role-imposter-sm.webp": {
+   "bytes": 25520,
+   "w": 320,
+   "h": 320
+  },
+  "role-imposter.webp": {
+   "bytes": 68470,
+   "w": 640,
+   "h": 640
+  },
+  "role-judge-sm.webp": {
+   "bytes": 18370,
+   "w": 320,
+   "h": 320
+  },
+  "role-judge.webp": {
+   "bytes": 51602,
+   "w": 640,
+   "h": 640
+  },
+  "room-back-blur.webp": {
+   "bytes": 1568,
+   "w": 219,
+   "h": 384
+  },
+  "room-back.webp": {
+   "bytes": 47586,
+   "w": 878,
+   "h": 1536
+  },
+  "room-table.webp": {
+   "bytes": 93524,
+   "w": 1024,
+   "h": 1024
+  },
+  "rule-act-it.webp": {
+   "bytes": 34162,
+   "w": 640,
+   "h": 640
+  },
+  "rule-classic.webp": {
+   "bytes": 62522,
+   "w": 640,
+   "h": 640
+  },
+  "rule-if-it-could-talk.webp": {
+   "bytes": 44926,
+   "w": 640,
+   "h": 640
+  },
+  "rule-sell-it.webp": {
+   "bytes": 71072,
+   "w": 640,
+   "h": 640
+  },
+  "rule-sound-only.webp": {
+   "bytes": 75236,
+   "w": 640,
+   "h": 640
+  },
+  "rule-two-truths.webp": {
+   "bytes": 40248,
+   "w": 640,
+   "h": 640
+  },
+  "story-book.webp": {
+   "bytes": 29598,
+   "w": 512,
+   "h": 768
+  },
+  "story-clip.webp": {
+   "bytes": 11146,
+   "w": 256,
+   "h": 256
+  },
+  "story-polaroid.webp": {
+   "bytes": 33150,
+   "w": 658,
+   "h": 768
+  },
+  "topic-animals-sm.webp": {
+   "bytes": 9222,
+   "w": 160,
+   "h": 160
+  },
+  "topic-animals.webp": {
+   "bytes": 44162,
+   "w": 512,
+   "h": 512
+  },
+  "topic-body-puberty-sm.webp": {
+   "bytes": 8326,
+   "w": 160,
+   "h": 160
+  },
+  "topic-body-puberty.webp": {
+   "bytes": 39388,
+   "w": 512,
+   "h": 512
+  },
+  "topic-celebrations-sm.webp": {
+   "bytes": 12214,
+   "w": 160,
+   "h": 160
+  },
+  "topic-celebrations.webp": {
+   "bytes": 54996,
+   "w": 512,
+   "h": 512
+  },
+  "topic-consent-sm.webp": {
+   "bytes": 6590,
+   "w": 160,
+   "h": 160
+  },
+  "topic-consent.webp": {
+   "bytes": 27950,
+   "w": 512,
+   "h": 512
+  },
+  "topic-emotions-sm.webp": {
+   "bytes": 10200,
+   "w": 160,
+   "h": 160
+  },
+  "topic-emotions.webp": {
+   "bytes": 43370,
+   "w": 512,
+   "h": 512
+  },
+  "topic-everyday-chaos-sm.webp": {
+   "bytes": 10530,
+   "w": 160,
+   "h": 160
+  },
+  "topic-everyday-chaos.webp": {
+   "bytes": 46730,
+   "w": 512,
+   "h": 512
+  },
+  "topic-everyday-sm.webp": {
+   "bytes": 6592,
+   "w": 160,
+   "h": 160
+  },
+  "topic-everyday.webp": {
+   "bytes": 27474,
+   "w": 512,
+   "h": 512
+  },
+  "topic-food-sm.webp": {
+   "bytes": 9346,
+   "w": 160,
+   "h": 160
+  },
+  "topic-food.webp": {
+   "bytes": 49430,
+   "w": 512,
+   "h": 512
+  },
+  "topic-gaming-sm.webp": {
+   "bytes": 7142,
+   "w": 160,
+   "h": 160
+  },
+  "topic-gaming.webp": {
+   "bytes": 31300,
+   "w": 512,
+   "h": 512
+  },
+  "topic-hobbies-sm.webp": {
+   "bytes": 9550,
+   "w": 160,
+   "h": 160
+  },
+  "topic-hobbies.webp": {
+   "bytes": 47676,
+   "w": 512,
+   "h": 512
+  },
+  "topic-jobs-sm.webp": {
+   "bytes": 6984,
+   "w": 160,
+   "h": 160
+  },
+  "topic-jobs.webp": {
+   "bytes": 34006,
+   "w": 512,
+   "h": 512
+  },
+  "topic-movies-sm.webp": {
+   "bytes": 9590,
+   "w": 160,
+   "h": 160
+  },
+  "topic-movies.webp": {
+   "bytes": 44392,
+   "w": 512,
+   "h": 512
+  },
+  "topic-music-sm.webp": {
+   "bytes": 8848,
+   "w": 160,
+   "h": 160
+  },
+  "topic-music.webp": {
+   "bytes": 44394,
+   "w": 512,
+   "h": 512
+  },
+  "topic-nature-sm.webp": {
+   "bytes": 8036,
+   "w": 160,
+   "h": 160
+  },
+  "topic-nature.webp": {
+   "bytes": 37402,
+   "w": 512,
+   "h": 512
+  },
+  "topic-places-sm.webp": {
+   "bytes": 7922,
+   "w": 160,
+   "h": 160
+  },
+  "topic-places.webp": {
+   "bytes": 43654,
+   "w": 512,
+   "h": 512
+  },
+  "topic-psychology-sm.webp": {
+   "bytes": 7776,
+   "w": 160,
+   "h": 160
+  },
+  "topic-psychology.webp": {
+   "bytes": 35006,
+   "w": 512,
+   "h": 512
+  },
+  "topic-relationships-sm.webp": {
+   "bytes": 8094,
+   "w": 160,
+   "h": 160
+  },
+  "topic-relationships.webp": {
+   "bytes": 40702,
+   "w": 512,
+   "h": 512
+  },
+  "topic-sex-education-sm.webp": {
+   "bytes": 6222,
+   "w": 160,
+   "h": 160
+  },
+  "topic-sex-education.webp": {
+   "bytes": 29200,
+   "w": 512,
+   "h": 512
+  },
+  "topic-social-behavior-sm.webp": {
+   "bytes": 5534,
+   "w": 160,
+   "h": 160
+  },
+  "topic-social-behavior.webp": {
+   "bytes": 23446,
+   "w": 512,
+   "h": 512
+  },
+  "topic-space-science-sm.webp": {
+   "bytes": 6678,
+   "w": 160,
+   "h": 160
+  },
+  "topic-space-science.webp": {
+   "bytes": 30062,
+   "w": 512,
+   "h": 512
+  },
+  "topic-sports-sm.webp": {
+   "bytes": 10360,
+   "w": 160,
+   "h": 160
+  },
+  "topic-sports.webp": {
+   "bytes": 54138,
+   "w": 512,
+   "h": 512
+  },
+  "topic-technology-sm.webp": {
+   "bytes": 7410,
+   "w": 160,
+   "h": 160
+  },
+  "topic-technology.webp": {
+   "bytes": 34722,
+   "w": 512,
+   "h": 512
+  },
+  "topic-travel-sm.webp": {
+   "bytes": 9374,
+   "w": 160,
+   "h": 160
+  },
+  "topic-travel.webp": {
+   "bytes": 52858,
+   "w": 512,
+   "h": 512
+  }
+ },
+ "groups": {
+  "look:beret": [
+   "beret-caught.webp",
+   "beret-cheer.webp",
+   "beret-portrait.webp",
+   "beret-seat.webp",
+   "beret-talk.webp"
+  ],
+  "look:bowtie": [
+   "bowtie-caught.webp",
+   "bowtie-cheer.webp",
+   "bowtie-portrait.webp",
+   "bowtie-seat.webp",
+   "bowtie-talk.webp"
+  ],
+  "look:brooch": [
+   "brooch-caught.webp",
+   "brooch-cheer.webp",
+   "brooch-portrait.webp",
+   "brooch-seat.webp",
+   "brooch-talk.webp"
+  ],
+  "cards": [
+   "card-anonymous-tip-sm.webp",
+   "card-anonymous-tip.webp",
+   "card-back-sm.webp",
+   "card-back.webp",
+   "card-bluff-card-sm.webp",
+   "card-bluff-card.webp",
+   "card-borrowed-hint-sm.webp",
+   "card-borrowed-hint.webp",
+   "card-cardboard-crown-sm.webp",
+   "card-cardboard-crown.webp",
+   "card-clean-hands-sm.webp",
+   "card-clean-hands.webp",
+   "card-cold-feet-sm.webp",
+   "card-cold-feet.webp",
+   "card-cover-story-sm.webp",
+   "card-cover-story.webp",
+   "card-crown-heist-sm.webp",
+   "card-crown-heist.webp",
+   "card-decoy-contract-sm.webp",
+   "card-decoy-contract.webp",
+   "card-double-or-nothing-sm.webp",
+   "card-double-or-nothing.webp",
+   "card-frame-common.webp",
+   "card-frame-golden.webp",
+   "card-frame-rare.webp",
+   "card-golden-ballot-sm.webp",
+   "card-golden-ballot.webp",
+   "card-golden-pardon-sm.webp",
+   "card-golden-pardon.webp",
+   "card-heavy-vote-sm.webp",
+   "card-heavy-vote.webp",
+   "card-jackpot-sm.webp",
+   "card-jackpot.webp",
+   "card-last-word-sm.webp",
+   "card-last-word.webp",
+   "card-late-arrival-sm.webp",
+   "card-late-arrival.webp",
+   "card-lawyer-up-sm.webp",
+   "card-lawyer-up.webp",
+   "card-master-key-sm.webp",
+   "card-master-key.webp",
+   "card-midas-touch-sm.webp",
+   "card-midas-touch.webp",
+   "card-objection-sm.webp",
+   "card-objection.webp",
+   "card-on-the-record-sm.webp",
+   "card-on-the-record.webp",
+   "card-opening-act-sm.webp",
+   "card-opening-act.webp",
+   "card-pocket-veto-sm.webp",
+   "card-pocket-veto.webp",
+   "card-private-eye-sm.webp",
+   "card-private-eye.webp",
+   "card-put-on-the-spot-sm.webp",
+   "card-put-on-the-spot.webp",
+   "card-rain-check-sm.webp",
+   "card-rain-check.webp",
+   "card-reshuffle-sm.webp",
+   "card-reshuffle.webp",
+   "card-robin-hood-sm.webp",
+   "card-robin-hood.webp",
+   "card-safety-net-sm.webp",
+   "card-safety-net.webp",
+   "card-sealed-alibi-sm.webp",
+   "card-sealed-alibi.webp",
+   "card-second-opinion-sm.webp",
+   "card-second-opinion.webp",
+   "card-shadow-sm.webp",
+   "card-shadow.webp",
+   "card-spotlight-sm.webp",
+   "card-spotlight.webp",
+   "card-turncoat-sm.webp",
+   "card-turncoat.webp",
+   "card-wiretap-sm.webp",
+   "card-wiretap.webp",
+   "card-word-count-sm.webp",
+   "card-word-count.webp",
+   "card-x-ray-sm.webp",
+   "card-x-ray.webp"
+  ],
+  "look:carnation": [
+   "carnation-caught.webp",
+   "carnation-cheer.webp",
+   "carnation-portrait.webp",
+   "carnation-seat.webp",
+   "carnation-talk.webp"
+  ],
+  "look:cravat": [
+   "cravat-caught.webp",
+   "cravat-cheer.webp",
+   "cravat-portrait.webp",
+   "cravat-seat.webp",
+   "cravat-talk.webp"
+  ],
+  "end": [
+   "end-crown.webp",
+   "end-podium.webp",
+   "end-trophy.webp",
+   "story-book.webp",
+   "story-clip.webp",
+   "story-polaroid.webp"
+  ],
+  "look:fan": [
+   "fan-caught.webp",
+   "fan-cheer.webp",
+   "fan-portrait.webp",
+   "fan-seat.webp",
+   "fan-talk.webp"
+  ],
+  "roles": [
+   "frame-civilian.webp",
+   "frame-imposter.webp",
+   "role-accomplice-sm.webp",
+   "role-accomplice.webp",
+   "role-decoy-sm.webp",
+   "role-decoy.webp",
+   "role-detective-sm.webp",
+   "role-detective.webp",
+   "role-gambler-sm.webp",
+   "role-gambler.webp",
+   "role-imposter-sm.webp",
+   "role-imposter.webp",
+   "role-judge-sm.webp",
+   "role-judge.webp"
+  ],
+  "table": [
+   "fx-confetti.webp",
+   "fx-dust.webp",
+   "hands-first-person.webp",
+   "kit-chip.webp",
+   "kit-clipping.webp",
+   "kit-kraft-card.webp",
+   "kit-kraft-slip.webp",
+   "kit-leather.webp",
+   "kit-pedestal.webp",
+   "kit-plaque.webp",
+   "kit-ring.webp",
+   "kit-seal.webp",
+   "kit-stamp.webp",
+   "kit-tab.webp",
+   "kit-tray.webp",
+   "prop-ashtray.webp",
+   "prop-chips.webp",
+   "room-back-blur.webp",
+   "room-back.webp",
+   "room-table.webp"
+  ],
+  "look:glasses": [
+   "glasses-caught.webp",
+   "glasses-cheer.webp",
+   "glasses-portrait.webp",
+   "glasses-seat.webp",
+   "glasses-talk.webp"
+  ],
+  "look:leather": [
+   "leather-caught.webp",
+   "leather-cheer.webp",
+   "leather-portrait.webp",
+   "leather-seat.webp",
+   "leather-talk.webp"
+  ],
+  "look:monocle": [
+   "monocle-caught.webp",
+   "monocle-cheer.webp",
+   "monocle-portrait.webp",
+   "monocle-seat.webp",
+   "monocle-talk.webp"
+  ],
+  "look:moustache": [
+   "moustache-caught.webp",
+   "moustache-cheer.webp",
+   "moustache-portrait.webp",
+   "moustache-seat.webp",
+   "moustache-talk.webp"
+  ],
+  "look:newsboy": [
+   "newsboy-caught.webp",
+   "newsboy-cheer.webp",
+   "newsboy-portrait.webp",
+   "newsboy-seat.webp",
+   "newsboy-talk.webp"
+  ],
+  "look:pearls": [
+   "pearls-caught.webp",
+   "pearls-cheer.webp",
+   "pearls-portrait.webp",
+   "pearls-seat.webp",
+   "pearls-talk.webp"
+  ],
+  "results": [
+   "prop-dare-sm.webp",
+   "prop-dare.webp",
+   "prop-drink-sm.webp",
+   "prop-drink.webp",
+   "result-caught-sm.webp",
+   "result-caught.webp",
+   "result-correct-sm.webp",
+   "result-correct.webp",
+   "result-escaped-sm.webp",
+   "result-escaped.webp",
+   "result-spotted-sm.webp",
+   "result-spotted.webp",
+   "result-wrong-sm.webp",
+   "result-wrong.webp"
+  ],
+  "rules": [
+   "rule-act-it.webp",
+   "rule-classic.webp",
+   "rule-if-it-could-talk.webp",
+   "rule-sell-it.webp",
+   "rule-sound-only.webp",
+   "rule-two-truths.webp"
+  ],
+  "topics": [
+   "topic-animals-sm.webp",
+   "topic-animals.webp",
+   "topic-body-puberty-sm.webp",
+   "topic-body-puberty.webp",
+   "topic-celebrations-sm.webp",
+   "topic-celebrations.webp",
+   "topic-consent-sm.webp",
+   "topic-consent.webp",
+   "topic-emotions-sm.webp",
+   "topic-emotions.webp",
+   "topic-everyday-chaos-sm.webp",
+   "topic-everyday-chaos.webp",
+   "topic-everyday-sm.webp",
+   "topic-everyday.webp",
+   "topic-food-sm.webp",
+   "topic-food.webp",
+   "topic-gaming-sm.webp",
+   "topic-gaming.webp",
+   "topic-hobbies-sm.webp",
+   "topic-hobbies.webp",
+   "topic-jobs-sm.webp",
+   "topic-jobs.webp",
+   "topic-movies-sm.webp",
+   "topic-movies.webp",
+   "topic-music-sm.webp",
+   "topic-music.webp",
+   "topic-nature-sm.webp",
+   "topic-nature.webp",
+   "topic-places-sm.webp",
+   "topic-places.webp",
+   "topic-psychology-sm.webp",
+   "topic-psychology.webp",
+   "topic-relationships-sm.webp",
+   "topic-relationships.webp",
+   "topic-sex-education-sm.webp",
+   "topic-sex-education.webp",
+   "topic-social-behavior-sm.webp",
+   "topic-social-behavior.webp",
+   "topic-space-science-sm.webp",
+   "topic-space-science.webp",
+   "topic-sports-sm.webp",
+   "topic-sports.webp",
+   "topic-technology-sm.webp",
+   "topic-technology.webp",
+   "topic-travel-sm.webp",
+   "topic-travel.webp"
+  ]
+ }
+}

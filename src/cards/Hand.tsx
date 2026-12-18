@@ -73,10 +73,10 @@ export function HandSheet({
     if (step.kind === "list")
       return (
         <>
-          <Type>Case · {me}’s cards</Type>
+          <Type>Your cards</Type>
           <div className="pc-hand-head">
             {role && <span className="pc-role-line">Your role this round: <b>{ROLE_NAME[role]}</b></span>}
-            <span className="pc-pill gold">Golden {c.mine.golden_chance}%</span>
+            <span className="pc-pill gold">{c.mine.golden_chance}% Golden chance</span>
           </div>
           {played && (
             <div className="pc-played-note">
@@ -88,7 +88,7 @@ export function HandSheet({
               <PrivateRead view={view} who={who} />
             </div>
           )}
-          <p className="muted compact pc-rules">One active card per round. Passives wait if you play an active.</p>
+          <p className="muted compact pc-rules">Tap a card to read it. Play one Active card a round. Playing one stops your Passive cards that round.</p>
           {c.mine.hand.length === 0 ? (
             <p className="muted">No cards in hand.</p>
           ) : (

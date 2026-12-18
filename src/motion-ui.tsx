@@ -1,20 +1,15 @@
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
   AnimatePresence,
-  animate,
   motion,
   useDragControls,
-  useMotionValue,
   useIsPresent,
   useReducedMotion,
-  useTransform,
 } from "motion/react";
 import { MOTION, screenVariants, type ScreenMotion } from "./motion";
 
@@ -130,95 +125,6 @@ export function SelectionCheck({ children }: { children: ReactNode }) {
     >
       {children}
     </motion.span>
-  );
-}
-
-export function ScoreValue({
-  value,
-  from = value,
-  signed = false,
-  delay = 0,
-}: {
-  value: number;
-  from?: number;
-  signed?: boolean;
-  delay?: number;
-}) {
-  const reduced = useReducedMotion();
-  const count = useMotionValue(reduced ? value : from);
-  const rounded = useTransform(count, (v): string => {
-    const n = Math.round(v);
-    return signed ? (n < 0 ? `−${-n}` : `+${n}`) : String(n);
-  });
-  useEffect(() => {
-    if (reduced) {
-      count.set(value);
-      return;
-    }
-    const controls = animate(count, value, {
-      duration: MOTION.score,
-      ease: MOTION.easeOut,
-      delay,
-    });
-    return () => controls.stop();
-  }, [value, reduced, count]);
-  return (
-    <motion.strong aria-label={`${value} points`}>{rounded}</motion.strong>
-  );
-}
-
-export function ProgressDots({
-  count,
-  filled,
-  linked = false,
-}: {
-  count: number;
-  filled: number;
-  linked?: boolean;
-}) {
-  const reduced = useReducedMotion();
-  const size = count > 8 ? 14 : count > 5 ? 20 : 26;
-  const gap = count > 8 ? 8 : count > 5 ? 16 : linked ? 40 : 24;
-  return (
-    <div
-      className={`progress-dots motion-progress ${linked ? "is-linked" : ""}`}
-      style={
-        {
-          "--progress-size": `${size}px`,
-          "--progress-gap": `${gap}px`,
-        } as CSSProperties
-      }
-      aria-hidden="true"
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <i key={i} className={i < filled ? "complete" : ""}>
-          {i < filled && (
-            <motion.span
-              className="progress-fill"
-              initial={reduced ? false : { scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={reduced ? { duration: 0 } : MOTION.select}
-            />
-          )}
-        </i>
-      ))}
-    </div>
-  );
-}
-
-export function LockedVoteArt() {
-  const reduced = useReducedMotion();
-  // The engraved, wax-sealed envelope (app art A7) settles into place.
-  return (
-    <div className="envelope" aria-hidden="true">
-      <motion.img
-        src="/art/app/a7-envelope.webp"
-        alt=""
-        initial={reduced ? false : { y: 10, rotate: -5, scale: 0.96 }}
-        animate={{ y: 0, rotate: -2, scale: 1 }}
-        transition={{ ...MOTION.select, delay: reduced ? 0 : 0.04 }}
-      />
-    </div>
   );
 }
 

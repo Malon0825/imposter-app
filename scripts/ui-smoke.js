@@ -2,7 +2,7 @@ async function smokeGame(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -76,16 +76,17 @@ async function smokeGame(page) {
     await p.getByRole("button", { name: "Join party", exact: true }).click();
     await p.getByRole("textbox", { name: "Your name", exact: true }).fill(name);
     await p.getByRole("button", { name: "Join party", exact: true }).click();
-    await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+    await p.getByRole("button", { name: "I'm ready", exact: true }).click();
     pages.push(p);
   }
   await page
-    .getByRole("button", { name: "Start round", exact: true })
+    .getByRole("button", { name: "Start the session", exact: true })
     .waitFor({ state: "visible" });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "output/playwright/lobby.png" });
+  await page.getByRole("button",{name:"Settings"}).click();
   await page
-    .getByRole("button", { name: "Topic settings", exact: true })
+    .getByRole("button", { name: "Topics", exact: true })
     .click();
   await page.getByRole("heading", { name: "Available topics" }).waitFor();
   if ((await page.locator(".topic-tile").count()) !== 23)
@@ -95,14 +96,14 @@ async function smokeGame(page) {
   await page.getByRole("button", { name: "Go back", exact: true }).click();
   const readRoles = async (round) => {
     if (round === 1)
-      await page.getByRole("button", { name: "Start round", exact: true }).click();
+      await page.getByRole("button", { name: "Start the session", exact: true }).click();
     for (const p of pages) {
       await p
-        .getByRole("heading", { name: "What should we play?", exact: true })
+        .getByRole("heading", { name: "Pick your topics", exact: true })
         .waitFor();
       await p.getByRole("button", { name: "Food", exact: true }).click();
       await p
-        .getByRole("button", { name: "Lock my vote", exact: true })
+        .getByRole("button", { name: "Lock my votes", exact: true })
         .click();
     }
     let imp = -1;
@@ -114,10 +115,10 @@ async function smokeGame(page) {
         .getByRole("button", { name: "Reveal my role", exact: true })
         .click();
       await passRoleStage(p);
-      roles[i] = (await p.locator(".cast-badge").textContent()).trim();
+      roles[i] = (await p.locator(".v2-role-name").textContent()).trim();
       if (
         await p
-          .getByRole("heading", { name: "You are the imposter", exact: true })
+          .getByRole("heading", { name: "Imposter", exact: true })
           .count()
       )
         imp = i;
@@ -168,7 +169,7 @@ async function smokeGame(page) {
       await page.waitForTimeout(850);
       if (
         await page
-          .getByRole("heading", { name: "The standings", exact: true })
+          .getByRole("heading", { name: "Standings", exact: true })
           .count()
       )
         return;
@@ -180,7 +181,7 @@ async function smokeGame(page) {
         await page.waitForTimeout(500);
         if (
           await page
-            .getByRole("heading", { name: "The standings", exact: true })
+            .getByRole("heading", { name: "Standings", exact: true })
             .count()
         )
           return;
@@ -205,11 +206,11 @@ async function smokeGame(page) {
         });
       }
       if (turn === 0) {
-        const text = (await actor.locator(".dare-title").innerText()).replace(
+        const text = (await actor.locator(".v2-headline").first().innerText()).replace(
           /\s+/g,
           " ",
         );
-        if (!text.includes(" gives ") || !text.includes(" a dare."))
+        if (!text.includes(" gives ") || !text.includes(" a dare"))
           throw Error("Missing dare giver");
         if (await actor.locator("textarea").count())
           throw Error("App should not collect dare content");
@@ -235,15 +236,15 @@ async function smokeGame(page) {
     // A background tab polls slowly; bring it up so the reveal arrives in time.
     await p.bringToFront();
     const see = p.getByRole("button", { name: "See the room", exact: true });
-    await see.or(p.locator(".everyone-results")).first().waitFor({ timeout: 15000 });
+    await see.or(p.locator(".rr")).first().waitFor({ timeout: 15000 });
     if (await see.count()) await see.click();
-    await p.locator(".everyone-results").waitFor({ timeout: 15000 });
+    await p.locator(".rr").waitFor({ timeout: 15000 });
   };
   const imp = await readRoles(1);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "output/playwright/discussion.png" });
   for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
-  await page.getByRole("button", { name: "Open voting", exact: true }).click();
+  await page.getByRole("button", { name: "Open the vote", exact: true }).click();
   const wrong = (imp + 1) % 4,
     correct = (imp + 2) % 4,
     other = (imp + 3) % 4;
@@ -254,12 +255,12 @@ async function smokeGame(page) {
   votes[other] = wrong;
   for (let i = 0; i < 4; i++) {
     const p = pages[i];
-    await p.locator(".ballot-row").filter({ hasText: names[votes[i]] }).click();
+    await p.locator("button.v2-tag-button").filter({ hasText: names[votes[i]] }).click();
     if (i === 0) {
       await p.waitForTimeout(1200);
       await p.screenshot({ path: "output/playwright/ballot.png" });
     }
-    await p.getByRole("button", { name: "Confirm vote", exact: true }).click();
+    await p.getByRole("button", { name: "Lock my vote", exact: true }).click();
     if (i === 0) {
       await p.waitForTimeout(1200);
       await p.screenshot({ path: "output/playwright/vote-locked.png" });
@@ -275,27 +276,27 @@ async function smokeGame(page) {
     await seeTheRoom(pages[i]);
     const id = settled.players.find((pl) => pl.name === names[i]).id;
     const delta = settled.result.outcomes.find((o) => o.player_id === id).delta;
-    const text = (await pages[i].locator(".round-score-person.is-me .round-score-delta > span:last-child").innerText()).trim();
+    const text = (await pages[i].locator(".rr-row.me .rr-chip > span").innerText()).trim();
     const expected = delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : "0";
     if (text !== expected)
       throw Error(`Wrong points for ${names[i]} (${roles[i]}): ${text}, host says ${delta}`);
   }
   await finishPunishment(true);
   await page
-    .getByRole("heading", { name: "The standings", exact: true })
+    .getByRole("heading", { name: "Standings", exact: true })
     .waitFor();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "output/playwright/rankings.png" });
   await page.getByRole("button", { name: "Next round", exact: true }).click();
   const imp2 = await readRoles(2);
   for (const p of pages.slice(1)) await p.getByRole("button", { name: "Ready to vote", exact: true }).click();
-  await page.getByRole("button", { name: "Open voting", exact: true }).click();
+  await page.getByRole("button", { name: "Open the vote", exact: true }).click();
   // Three counted ballots on three different suspects is the 1-1-1 tie: the
   // imposter's ballot is discarded, nobody is accused, and the imposter escapes.
   // The Judge goes first so their ballot misses the imposter and cannot break it.
   const civilians = [0, 1, 2, 3]
     .filter((i) => i !== imp2)
-    .sort((a, b) => (roles[b] === "JUDGE") - (roles[a] === "JUDGE"));
+    .sort((a, b) => /^judge$/i.test(roles[b]) - /^judge$/i.test(roles[a]));
   const tie = [];
   tie[civilians[0]] = civilians[1];
   tie[civilians[1]] = civilians[2];
@@ -303,11 +304,11 @@ async function smokeGame(page) {
   tie[imp2] = civilians[0];
   for (let i = 0; i < 4; i++) {
     const p = pages[i];
-    await p.locator(".ballot-row").filter({ hasText: names[tie[i]] }).click();
-    await p.getByRole("button", { name: "Confirm vote", exact: true }).click();
+    await p.locator("button.v2-tag-button").filter({ hasText: names[tie[i]] }).click();
+    await p.getByRole("button", { name: "Lock my vote", exact: true }).click();
   }
   // The deduction lands on the reported player's own result, before the room.
-  const deduction = (p) => p.locator(".personal-result .score-breakdown").getByText(/^Report deduction/);
+  const deduction = (p) => p.locator(".v2-personal").getByText(/^Report deduction/);
   await deduction(page).waitFor({ timeout: 15000 });
   const reportResult = await hostState();
   const reported = reportResult.result.outcomes.find((row) => row.player_id === reportResult.my_id).score_recap;
@@ -318,13 +319,13 @@ async function smokeGame(page) {
   await page.screenshot({ path: "output/playwright/report-deduction.png" });
   for (let i = 1; i < 4; i++) {
     await pages[i].bringToFront();
-    await pages[i].locator(".personal-result, .everyone-results").first().waitFor({ timeout: 15000 });
+    await pages[i].locator(".v2-personal, .rr").first().waitFor({ timeout: 15000 });
     if (await deduction(pages[i]).count())
       throw Error("A player below the report majority received a deduction");
   }
   for (const p of pages) await seeTheRoom(p);
   await page
-    .getByText("No one was accused.", { exact: true })
+    .getByText(/^No one was accused\.?$/)
     .first()
     .waitFor({ timeout: 15000 });
   await page.waitForTimeout(1200);
@@ -332,7 +333,7 @@ async function smokeGame(page) {
   await finishPunishment(false);
   await page.getByRole("button", { name: "End party", exact: true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog").filter({hasText:"End this party?"})
     .getByRole("button", { name: "End party", exact: true })
     .click();
   for (const p of pages)

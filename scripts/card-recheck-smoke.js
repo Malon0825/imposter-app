@@ -2,7 +2,7 @@ async function checkPrivateCardRecall(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word, .role-heading.revealed")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -44,6 +44,7 @@ async function checkPrivateCardRecall(page) {
     await p.locator(".secret-word").waitFor();
   };
   const open = async (p) => {
+    await p.getByRole("button",{name:"How to play"}).click();
     await p.getByRole("button", { name: "Check my card", exact: true }).click();
     await p
       .getByRole("heading", { name: "For your eyes only.", exact: true })
@@ -128,7 +129,7 @@ async function checkPrivateCardRecall(page) {
         .getByRole("textbox", { name: "Your name", exact: true })
         .fill(name);
       await p.getByRole("button", { name: "Join party", exact: true }).click();
-      await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+      await p.getByRole("button", { name: "I'm ready", exact: true }).click();
       const saved = await p.evaluate(() =>
         JSON.parse(localStorage.getItem("imposter.web.session.v1")),
       );
@@ -138,7 +139,7 @@ async function checkPrivateCardRecall(page) {
     await act("topic_vote", ["food"]);
     for (const g of players.slice(1)) {
       await g.page.getByRole("button", { name: "Food", exact: true }).click();
-      await g.page.getByRole("button", { name: "Lock my vote", exact: true }).click();
+      await g.page.getByRole("button", { name: "Lock my votes", exact: true }).click();
     }
     // The host deals as soon as the last topic ballot locks.
     await page.locator(".screen-roles").waitFor();
@@ -148,11 +149,11 @@ async function checkPrivateCardRecall(page) {
       player.clue = await p.locator(".secret-word").innerText();
       player.imposter =
         (await p
-          .getByRole("heading", { name: "You are the imposter", exact: true })
+          .getByRole("heading", { name: "Imposter", exact: true })
           .count()) === 1;
       player.judge =
         (await p
-          .getByRole("heading", { name: "You are the judge", exact: true })
+          .getByRole("heading", { name: "Judge", exact: true })
           .count()) === 1;
       await p
         .getByRole("button", { name: "Hide & ready", exact: true })
@@ -277,7 +278,7 @@ async function checkPrivateCardRecall(page) {
     for (const [i, player] of players.entries()) {
       const p = player.page,
         target = at(i + step);
-      await p.locator(".ballot-row").filter({ hasText: target.name }).click();
+      await p.locator("button.v2-tag-button").filter({ hasText: target.name }).click();
       await open(p);
       await reveal(p);
       assert(
@@ -287,13 +288,13 @@ async function checkPrivateCardRecall(page) {
       await close(p);
       assert(
         (await p
-          .locator(".ballot-row")
+          .locator("button.v2-tag-button")
           .filter({ hasText: target.name })
           .getAttribute("aria-pressed")) === "true",
         "Card recall cleared the selected vote",
       );
       await p
-        .getByRole("button", { name: "Confirm vote", exact: true })
+        .getByRole("button", { name: "Lock my vote", exact: true })
         .click();
       if (i === 0) {
         await p
@@ -335,7 +336,7 @@ async function checkPrivateCardRecall(page) {
       if (await room.count()) await room.click();
       await player.page.getByText("Word meaning", { exact: true }).click();
       assert(
-        (await player.page.locator(".result-definition p").innerText()) === expectedDefinition,
+        (await player.page.locator(".rr details[open]").filter({hasText:"Word meaning"}).evaluate(node=>node.lastChild.textContent.trim())) === expectedDefinition,
         "Results did not show the same definition to every player",
       );
     }

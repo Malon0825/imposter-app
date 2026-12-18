@@ -67,7 +67,7 @@ export const ability = (c: CardInfo) => (language === "fil" ? c.text.fil : c.tex
 
 export const FIT_LABEL: Record<Rating, string> = {
   best: "Good for you",
-  fine: "Fine",
+  fine: "Fine for you",
   worst: "Weak for you",
   cant: "Can’t play",
 };

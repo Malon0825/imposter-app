@@ -222,8 +222,15 @@ export function WantedPoster({ view, who }: { view: View; who: Who }) {
       <div>
         <span className="pc-wanted-title">Wanted</span>
         <b>{s.leaders.map((id) => who.name(id)).join(" & ")}</b>
-        <small>{points} points{s.leaders.length > 1 ? " each" : ""}</small>
+        <small>{s.leaders.length > 1 ? "Leaders" : "Leader"} · {points} points{s.leaders.length > 1 ? " each" : ""}</small>
         {s.bounty ? <Stamp className="pc-wanted-bounty">Bounty +{s.bounty}</Stamp> : null}
+        {s.bounty ? (
+          <small className="pc-wanted-how">
+            {s.leaders.length > 1
+              ? <>If a Leader loses this round, everyone who isn’t a Leader and doesn’t lose gets +{s.bounty}.</>
+              : <>If {s.leaders.includes(view.my_id) ? "you lose" : `${who.name(lead)} loses`} this round, everyone else who doesn’t lose gets +{s.bounty}.</>}
+          </small>
+        ) : null}
       </div>
     </div>
   );
@@ -269,7 +276,16 @@ export function StoryOfTheNight({ view, who }: { view: View; who: Who }) {
     <article className="paper pc-story">
       <header>
         <Type>Party edition · Session {view.score_session.number}</Type>
-        <h1 className="pc-masthead">The Imposter Times</h1>
+        <h1 className="pc-masthead">Story of the night</h1>
+        <div className="story-pictures">
+          {[...new Set(plays.map(p=>p.player_id))].slice(0,3).map(id=>{
+            const player = view.players.find(p=>p.id===id);
+            return player && <figure key={id}>
+              <img src={"/art/v2/"+player.look+"-portrait.webp"} alt=""/>
+              <figcaption>{player.name}</figcaption>
+            </figure>;
+          })}
+        </div>
         <div className="rule" />
         <h2 className="pc-headline">
           {winners.length ? `${winners.map((w) => w.name).join(" & ").toUpperCase()} ${winners.length > 1 ? "TAKE" : "TAKES"} THE NIGHT` : "CASE CLOSED"}

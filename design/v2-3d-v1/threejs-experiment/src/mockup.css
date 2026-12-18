@@ -1,0 +1,276 @@
+:root {
+  --ink: #f6efdc;
+  --muted: #c9bfa4;
+  --lime: #d6f56b;
+  --lime-lo: #93b52c;
+  --terra: #d98672;
+  --stamp: #b9412f;
+  --kraft: #ead9b5;
+  --kraft-dk: #c9b17f;
+  --brass: #d3a34f;
+  --gold: #e9c46a;
+  font-family: "DM Sans Variable", sans-serif;
+  color: var(--ink);
+  background: #070807;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #070807; }
+button { font: inherit; cursor: pointer; }
+.m-root { position: fixed; inset: 0; }
+.m-root canvas { display: block; touch-action: none; }
+.m-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--kraft-dk); }
+.m-type { font-family: "Special Elite", monospace; text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
+
+/* The UI floats over the scene: a headline up top, actions at the bottom,
+   and nothing in between so the table is the screen. */
+.m-ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(46px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.m-ui > * { pointer-events: auto; }
+
+.m-head {
+  text-align: center;
+  pointer-events: none;
+  padding-top: 18px;
+  position: relative;
+}
+.m-head::before {
+  /* soft scrim so type always reads over the lamp */
+  content: "";
+  position: absolute;
+  inset: -80px -40px -30px;
+  background: radial-gradient(ellipse at 50% 30%, #000000b0, transparent 70%);
+  z-index: -1;
+}
+.m-kicker {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  opacity: 0.92;
+  text-shadow: 0 2px 8px #000;
+}
+.m-head h1 {
+  margin: 6px 0 0;
+  font-size: clamp(32px, 9.6vw, 44px);
+  line-height: 1.02;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  text-shadow: 0 3px 0 #0006, 0 8px 30px #000;
+}
+.m-head.hero { padding-top: 8px; }
+.m-word {
+  font-family: Anton, sans-serif !important;
+  font-weight: 400 !important;
+  font-size: clamp(76px, 23vw, 120px) !important;
+  letter-spacing: 0.01em !important;
+  line-height: 0.92 !important;
+  color: #fbf4e2;
+  text-shadow: 0 4px 0 #0008, 0 10px 40px #000 !important;
+}
+.m-tagline { margin: 8px 0 0; font-size: 21px; font-weight: 750; text-shadow: 0 2px 10px #000; }
+
+/* Your character and score, top right like a game HUD. */
+.m-me {
+  position: absolute;
+  right: 14px;
+  top: max(44px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2a2216e6, #120e09e6);
+  border: 1.5px solid var(--brass);
+  box-shadow: 0 4px 14px #0009, inset 0 1px 0 #ffffff22;
+  pointer-events: none;
+  z-index: 3;
+}
+.m-me img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: 50% 15%; background: #3a2c1a; }
+.m-me b { font-family: Anton, sans-serif; font-weight: 400; font-size: 20px; color: var(--gold); }
+
+.m-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  align-self: center;
+}
+.m-foot::before {
+  content: "";
+  position: absolute;
+  inset: -90px -40px -40px;
+  background: linear-gradient(180deg, transparent, #000000c8 55%, #000000ee);
+  z-index: -1;
+  pointer-events: none;
+}
+.m-foot > .m-kicker { text-align: center; font-size: 13px; color: var(--muted); }
+.m-line { margin: 0 0 2px; text-align: center; font-size: 17px; line-height: 1.35; color: #eadfc6; text-shadow: 0 2px 8px #000; }
+.lime { color: var(--lime); }
+
+/* Chunky buttons with a lip; they sink when pressed. */
+.m-btn {
+  width: 100%;
+  min-height: 58px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #e6ff8a, var(--lime) 55%, #c4e553);
+  color: #121a0a;
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  box-shadow: 0 5px 0 var(--lime-lo), 0 10px 24px #0009, inset 0 1px 0 #ffffffaa;
+}
+.m-btn:disabled { filter: grayscale(0.7) brightness(0.6); cursor: default; }
+.m-btn.ghost {
+  min-height: 52px;
+  background: linear-gradient(180deg, #1d1a14e6, #0e0c09e6);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 750;
+  border: 1.5px solid #6b5a3a;
+  box-shadow: 0 4px 0 #2b2215, 0 8px 20px #0008, inset 0 1px 0 #ffffff14;
+}
+
+/* Floating name tags over each character. */
+.m-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 22px;
+  line-height: 1.1;
+  text-shadow: 0 2px 6px #000, 0 0 2px #000;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.m-tag b { font-weight: 850; color: var(--ink); }
+.m-tag span { font-size: 17px; font-weight: 600; color: #e3d7bb; }
+.m-tag.on b { color: var(--lime); }
+.m-tag.on { transform: scale(1.15); }
+.m-tag.dim { opacity: 0.45; }
+
+/* Vote: portrait tiles in brass frames. */
+.m-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.m-faces button {
+  position: relative;
+  padding: 0;
+  border: 2px solid #6b5a3a;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 28%, #3b5a40, #142118);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow: 0 6px 16px #0009;
+}
+.m-faces img { width: 100%; aspect-ratio: 0.82; object-fit: cover; object-position: 50% 12%; display: block; }
+.m-faces span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  background: linear-gradient(180deg, transparent, #000d);
+}
+.m-faces button.on { border-color: var(--lime); box-shadow: 0 0 0 3px #d6f56b55, 0 6px 16px #0009; }
+.m-faces button.on::after {
+  content: "✓";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #121a0a;
+  font-size: 13px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+.m-bets {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1fr;
+  align-items: center;
+  border: 1.5px solid #6b5a3a;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0e0c09e6;
+}
+.m-bets span { padding: 0 14px; font-weight: 800; color: var(--muted); }
+.m-bets button {
+  min-height: 46px;
+  border: 0;
+  border-left: 1px solid #3b3123;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 850;
+  font-size: 19px;
+}
+.m-bets button.on { background: var(--lime); color: #121a0a; }
+
+/* Verdict: a kraft newspaper clipping with a stamp. */
+.m-clip {
+  position: relative;
+  padding: 16px 18px 14px;
+  background:
+    radial-gradient(circle at 20% 10%, #fff8e420, transparent 40%),
+    linear-gradient(180deg, #f1e2bf, var(--kraft) 60%, #dcc597);
+  color: #2b2114;
+  border-radius: 6px;
+  clip-path: polygon(0 3%, 4% 0, 30% 2%, 60% 0, 96% 2%, 100% 0, 99% 50%, 100% 97%, 70% 100%, 35% 98%, 3% 100%, 0 96%, 1% 50%);
+  box-shadow: 0 12px 30px #000c;
+}
+.m-clip h2 { margin: 0; font-family: Anton, sans-serif; font-weight: 400; font-size: 46px; line-height: 1; color: #1d160c; }
+.m-role { font-size: 20px; font-weight: 800; }
+.m-clip p { margin: 10px 0 0; font-size: 16px; }
+.m-stamp {
+  display: inline-block;
+  font-family: "Special Elite", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  padding: 3px 12px 2px;
+  font-size: 15px;
+  pointer-events: none;
+}
+.m-stamp.red { color: var(--stamp); }
+.m-stamp.big { position: absolute; right: 14px; top: 46px; font-size: 26px; border-width: 4px; mix-blend-mode: multiply; }
+
+.m-tier {
+  align-self: center;
+  font-family: "Special Elite", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 13px;
+}
+.m-tier.common { color: #b4c8ad; }
+.m-tier.rare { color: var(--lime); }
+.m-tier.golden { color: var(--gold); }
+
+/* Mockup-only screen switcher. */
+.m-dev {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  left: 8px;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #000b;
+  border: 1px dashed #d6f56b55;
+  z-index: 5;
+  max-width: calc(100% - 16px);
+  overflow-x: auto;
+}
+.m-dev button { border: 0; background: transparent; color: #9a917c; font-size: 11px; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.m-dev button.on { background: var(--lime); color: #121a0a; font-weight: 800; }
