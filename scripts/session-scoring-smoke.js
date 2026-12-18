@@ -315,7 +315,7 @@ async function sessionScoringSmoke(page) {
         }
       } else {
         await guest
-          .getByText("Escape to keep your points.", { exact: true })
+          .getByText("Escape to score.", { exact: true })
           .waitFor();
         assert(
           (await guest

@@ -113,7 +113,7 @@ async function roundFlowSmoke(hostPage) {
     // The Judge breaks a tie toward the imposter, so seat them where their
     // ballot misses: last, voting with the other civilian on the same suspect.
     const civilians = players.filter((player) => player !== imposter && player !== judge).concat(judge);
-    await imposter.page.getByText("Escape to keep your points.").waitFor();
+    await imposter.page.getByText("Escape to score.").waitFor();
     assert(await imposter.page.getByRole("radio", { name: "1", exact:true }).isDisabled(), "Zero-balance escape bet was enabled");
     await capture(imposter.page, "imposter-ballot");
     // Tap the painted figure, not the name tag: points down the middle of the

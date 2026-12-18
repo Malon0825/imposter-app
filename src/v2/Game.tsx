@@ -664,16 +664,18 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
                 ))}
               </div>
             )}
-            {role==="imposter" && <p className="v2-line">Escape to keep your points.</p>}
+            {role==="imposter" && <p className="v2-line">Escape to score.</p>}
             {view.betting.eligible && (
               <>
                 <BetChips value={ballot.bet} max={view.betting.max_stake} onChange={ballot.setBet} disabled={ctx.busy || view.paused} />
                 <p className="v2-line" aria-live="polite">
                   {view.betting.max_stake === 0
-                    ? "Earn points before you bet."
+                    ? "Bet up to your points. You have none yet."
                     : ballot.bet > 0
-                      ? `${betTitle}: win +${win(ballot.bet)}, lose −${ballot.bet}`
-                      : `${betTitle} · optional`}
+                      ? `${betTitle}: win +${win(ballot.bet)}${underdog ? " (Underdog +1)" : ""}, lose −${ballot.bet}`
+                      : role === "gambler"
+                        ? `${betTitle} · optional. A winning bet of 3 pays +${topPayout}.`
+                        : `${betTitle} · optional. Win it or lose it.`}
                 </p>
                 {underdog && <p className="v2-line v2-underdog-line">
                   {ballot.bet > myPoints ? `Underdog: lose this bet and it's Drink or Dare` : "Underdog: bet up to 3, +1 on a win"}

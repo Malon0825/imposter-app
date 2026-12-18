@@ -54,7 +54,7 @@ Roles are dealt with private fairness weights: players who have held a role less
 - **Detective** (5+) is told one player who is on neither villain's side, and names the accomplice alongside the suspect: **+1** for the imposter and **+1** for the accomplice. The Detective's bet rides on the accomplice.
 - **Judge** (4+) earns **+2** for a correct read. In a tie their ballot decides, but only toward the imposter. From six players it also counts twice.
 - **Decoy**: from five players they hold a related word and score **+1** for a correct read and **+1** when the imposter is caught; spotted by the imposter, they gain nothing. Below five they hold the real word and play as bait: **+1** for a correct read and **+1** if any counted ballot named them, but nothing if the room convicts them.
-- **Gambler** earns **+1** for a correct read; their top bet pays **+5** against a 3-point loss.
+- **Gambler** earns **+1** for a correct read; a winning bet of 3 pays **+5**, and a losing one costs 3.
 
 Self-votes are disallowed. Bets settle individually: a winning wager gains the stake and a losing one deducts it.
 

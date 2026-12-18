@@ -19,7 +19,7 @@ export const CAST: Record<CastRole, {
     title: "You are the imposter",
     power: "Gets a hint. Names the accomplice and the decoy.",
     reminder: "Blend in. Watch for a wink.",
-    vote: "Name both. Escape to keep them.",
+    vote: "Name both. Escape to score.",
     bet: "Escape bet",
     goal: "Escape the vote.",
   },
@@ -62,7 +62,7 @@ export const CAST: Record<CastRole, {
   gambler: {
     name: "Gambler", side: "civilian", icon: "flash",
     title: "You are a gambler",
-    power: "Bigger bets: the top bet pays +5.",
+    power: "A winning bet of 3 pays +5.",
     reminder: "Read the room, then bet big.",
     vote: "Your vote stays private.",
     bet: "Gambler’s bet",
@@ -98,7 +98,7 @@ export function castCopy(role: CastRole, players: number) {
       ...c,
       power: "Gets a hint instead of the word.",
       reminder: "Blend in. Read the room.",
-      vote: "Escape to keep your points.",
+      vote: "Escape to score.",
     };
   if (role === "judge" && !judgeDoubles(players))
     return {
