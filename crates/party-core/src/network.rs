@@ -251,7 +251,7 @@ fn party_address(address: &str) -> GameResult<Ipv4Addr> {
     }
     Ok(ip)
 }
-const GAMEPLAY_VERSION: &str = "power-cards-ready-vote";
+const GAMEPLAY_VERSION: &str = "table-2.0";
 const UPDATE_GUEST: &str =
     "Update Imposter to join this party, or open the invitation in your browser.";
 
@@ -894,7 +894,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(outdated.status(), StatusCode::BAD_REQUEST);
-        // A 1.3.2 client can neither join nor act in a ready-gated game.
+        // A 1.3.x client can neither join nor act in a 2.0 game.
         let client = invited.client().unwrap();
         for (route, body) in [
             ("join", json!({"admission":invited.admission,"name":"Old"})),
@@ -902,7 +902,7 @@ mod tests {
         ] {
             let refused = client
                 .post(format!("{}{route}", invited.endpoint))
-                .header("X-Imposter-Gameplay", "power-cards-v1")
+                .header("X-Imposter-Gameplay", "power-cards-ready-vote")
                 .bearer_auth(&host.token)
                 .json(&body)
                 .send()
