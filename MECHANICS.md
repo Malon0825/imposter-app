@@ -215,6 +215,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 - **Underdogs** (from the session's 3rd scored round): at least ⌈target ÷ 3⌉ behind the top score at the start of the round, so 15→5, 20→7, 25→9, 30→10.
   - They draw free, may bet 3 whatever their points, and a winning bet pays +1.
   - Losing a bet bigger than your points sends you to Drink or Dare.
+- **Standings** show the Leader, Underdogs, Bounty and how Underdogs work only while cards could run next round: switched on and 6+ players still in the party (`power.rs` `standing`, null otherwise). The note counts scored rounds this session (`starts_in`), not the round number on screen.
 - **Rising Bounty:** if any leader lost the round, everyone who isn't a leader and didn't lose gets the Bounty (a Golden Pardon counts as not losing). Underdogs who lost don't. It starts at +1, grows +1 for each round the same leaders survive (cap +3), and resets to +1 after it pays or when the lead changes.
 
 ## 8. Every card, as coded

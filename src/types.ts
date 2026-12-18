@@ -120,7 +120,8 @@ export interface CardsView {
   /** Results: what each Underdog got from the Bounty, if it paid. */
   bounty_paid?: number | null;
   /** The next round's leaders, Underdogs and Bounty, from the scores now. */
-  standing?: { leaders: string[]; underdogs: string[]; bounty: number | null; /** Points behind the top score that make an Underdog. */ gap?: number; /** Scored rounds until Underdogs start (0: they count now). */ starts_in?: number };
+  /** Null when cards couldn't run next round (off, or under 6 players). */
+  standing?: { leaders: string[]; underdogs: string[]; bounty: number | null; /** Points behind the top score that make an Underdog. */ gap?: number; /** Scored rounds until Underdogs start (0: they count now). */ starts_in?: number } | null;
   /** Session complete: every card played this session. */
   story?: { plays: StoryPlay[]; comeback: Record<string, number> } | null;
   stamps: { verdict: CardVerdict; by: string | null; on: string | null; bluff: boolean }[];

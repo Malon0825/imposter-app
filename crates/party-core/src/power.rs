@@ -787,9 +787,14 @@ impl Game {
     }
 
     /// Who leads, who is an Underdog and the Bounty for the next round, from
-    /// the scores as they stand.
+    /// the scores as they stand. Null while cards couldn't run next round
+    /// (switched off, or fewer than `cards::MIN_PLAYERS` still in the party),
+    /// so Standings never shows a comeback that wouldn't apply.
     fn standing(&self) -> Value {
         let scores: BTreeMap<String, i32> = self.players.iter().filter(|p| !p.left).map(|p| (p.id.clone(), p.points)).collect();
+        if !self.cards.on || scores.len() < cards::MIN_PLAYERS {
+            return Value::Null;
+        }
         let leaders = cards::leaders(&scores);
         let underdogs = cards::underdogs(&scores, self.target_score, self.cards.rounds + 1);
         // How the comeback works this session, so Standings can explain it:

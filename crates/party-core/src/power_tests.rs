@@ -555,6 +555,20 @@ fn standings_explain_when_underdogs_start_and_how_far_behind() {
 }
 
 #[test]
+fn standings_show_no_comeback_when_cards_could_not_run() {
+    let mut g = party();
+    let host = g.host.clone();
+    assert!(g.view(&host)["cards"]["standing"].is_object(), "six players with cards on");
+    // Five players: cards can't run, so no Leader, Underdog or Bounty.
+    let last = g.players.last().unwrap().id.clone();
+    g.players.iter_mut().find(|p| p.id == last).unwrap().left = true;
+    assert!(g.view(&host)["cards"]["standing"].is_null());
+    g.players.iter_mut().find(|p| p.id == last).unwrap().left = false;
+    act(&mut g, &host, "power_cards", json!(false)).unwrap();
+    assert!(g.view(&host)["cards"]["standing"].is_null(), "cards switched off");
+}
+
+#[test]
 fn a_caught_imposter_with_last_word_picks_the_word_before_results() {
     let mut g = party();
     let imp = to_roles(&mut g);

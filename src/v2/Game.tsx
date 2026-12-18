@@ -339,17 +339,20 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
   );
 }
 
-/** What makes an Underdog, from the host's numbers (MECHANICS.md §7). */
+/** What makes an Underdog, from the host's numbers (MECHANICS.md §7). The
+ *  engine sends no standing when cards couldn't run next round. */
 function ComebackNote({ ctx }: { ctx: V2Ctx }) {
   const s = ctx.view.cards?.on ? ctx.view.cards.standing : null;
   if (!s || s.gap == null) return null;
-  const now = (s.starts_in ?? 0) === 0;
+  // Scored rounds this session, not the round number on screen, which keeps
+  // counting across sessions and skipped rounds.
+  const wait = s.starts_in ?? 0;
   return (
     <p className="v2-comeback">
-      <b>{now ? "Underdogs" : "Underdogs start in round 3"}</b>
-      {now
-        ? ` are ${s.gap} or more points behind the leader: free draws, bets up to 3 and +1 on a winning bet.`
-        : `: anyone ${s.gap} or more points behind the leader.`}
+      <b>{wait === 0 ? "Underdogs" : `Underdogs start in ${wait} round${wait === 1 ? "" : "s"}`}</b>
+      {wait === 0
+        ? ` are ${s.gap} or more points under the leader: free draws, bets up to 3 and +1 on a winning bet. Lose a bet bigger than your points? Drink or Dare.`
+        : `: anyone ${s.gap} or more points under the leader.`}
     </p>
   );
 }
