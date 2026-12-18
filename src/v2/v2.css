@@ -937,6 +937,8 @@ button.v2-seat-box {
   justify-content: space-between;
   gap: 12px;
   margin-top: 6px;
+  /* The tilted stamp hangs below its row; keep the next line clear of it. */
+  margin-bottom: 10px;
   font: 700 20px var(--font-body);
   color: var(--ink);
 }
