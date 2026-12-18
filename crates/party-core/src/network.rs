@@ -819,6 +819,16 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Browser guests send the version from src/api.ts; it must match the host's
+    // or every browser guest is told to reload.
+    #[test]
+    fn browser_client_sends_the_host_gameplay_version() {
+        let api = include_str!("../../../src/api.ts");
+        assert!(
+            api.contains(&format!("\"X-Imposter-Gameplay\": \"{GAMEPLAY_VERSION}\"")),
+            "src/api.ts must send X-Imposter-Gameplay: {GAMEPLAY_VERSION}"
+        );
+    }
     // The host advances timed stages on its own schedule, so tests poll for them.
     pub(crate) async fn wait_phase(session: &Session, phase: &str) -> Value {
         for _ in 0..120 {
