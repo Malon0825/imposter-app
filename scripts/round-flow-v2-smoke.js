@@ -116,14 +116,59 @@ async function roundFlowSmoke(hostPage) {
     await imposter.page.getByText("Escape to keep your points.").waitFor();
     assert(await imposter.page.getByRole("radio", { name: "1", exact:true }).isDisabled(), "Zero-balance escape bet was enabled");
     await capture(imposter.page, "imposter-ballot");
-    const pick = async (player, target) => {
-      await player.page.locator("button.v2-tag-button").filter({ hasText: target.name }).click();
+    // Tap the painted figure, not the name tag: points down the middle of the
+    // figure's opaque pixels, skipping any a name tag covers. A nearer
+    // figure may cover one, so try each until the target is picked.
+    const tapFigure = async (page, name) => {
+      const points = await page.evaluate((name) => {
+        const img = document.querySelector(`.v2-seats [data-seat] img[alt="${CSS.escape(name)}"]`);
+        const seat = img?.closest("[data-seat]");
+        if (!img?.naturalWidth || !seat) return [];
+        const w = 64;
+        const h = Math.round((img.naturalHeight / img.naturalWidth) * w);
+        const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+        const c = canvas.getContext("2d");
+        c.drawImage(img, 0, 0, w, h);
+        const alpha = c.getImageData(0, 0, w, h).data;
+        const r = seat.getBoundingClientRect();
+        const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+        const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+        const left = r.left + (r.width - dw) / 2, top = r.bottom - dh;
+        const rows = [];
+        for (let v = 0; v < h; v++) {
+          const xs = [];
+          for (let u = 0; u < w; u++) if (alpha[(v * w + u) * 4 + 3] > 200) xs.push(u);
+          if (xs.length) rows.push([v, xs[xs.length >> 1]]);
+        }
+        const out = [];
+        for (const f of [0.15, 0.3, 0.45, 0.6, 0.75]) {
+          const [v, u] = rows[Math.floor(f * rows.length)] ?? [];
+          if (v == null) continue;
+          const x = left + ((u + 0.5) / w) * dw, y = top + ((v + 0.5) / h) * dh;
+          const hit = document.elementFromPoint(x, y);
+          if (!hit?.closest(".v2-seats") || hit.closest(".v2-seat-tag")) continue;
+          out.push([x, y]);
+        }
+        return out;
+      }, name);
+      assert(points.length, `No tappable point on ${name}'s figure`);
+      const tag = page.locator("button.v2-tag-button").filter({ hasText: name });
+      for (const [x, y] of points) {
+        await page.mouse.click(x, y);
+        if ((await tag.getAttribute("aria-pressed")) === "true") return;
+      }
+      throw Error(`Tapping ${name}'s figure never picked them`);
+    };
+    const pick = async (player, target, { figure = false } = {}) => {
+      if (figure) await tapFigure(player.page, target.name);
+      else await player.page.locator("button.v2-tag-button").filter({ hasText: target.name }).click();
       await button(player.page, "Lock my vote").click();
     };
     // Count three distinct targets. The imposter's ballot would break the tie if counted.
     const firstBallots = [[imposter, civilians[1]], [civilians[0], imposter], [civilians[1], civilians[2]]];
     for (const [index, [player, target]] of firstBallots.entries()) {
-      await pick(player, target);
+      // One vote goes through a figure tap, so the painted hit-test is covered.
+      await pick(player, target, { figure: index === 1 });
       await heading(player.page, "Your vote is locked").waitFor();
       const progress = await state();
       assert(progress.vote_count === index + 1, `Expected ${index + 1} locks, got ${progress.vote_count}`);
