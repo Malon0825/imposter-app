@@ -358,13 +358,21 @@ function ComebackNote({ ctx }: { ctx: V2Ctx }) {
   // Scored rounds this session, not the round number on screen, which keeps
   // counting across sessions and skipped rounds.
   const wait = s.starts_in ?? 0;
+  if (wait > 0)
+    return (
+      <p className="v2-comeback">
+        <b>Underdogs start in {wait} round{wait === 1 ? "" : "s"}</b>: anyone {s.gap} or more points under the Leader.
+      </p>
+    );
   return (
-    <p className="v2-comeback">
-      <b>{wait === 0 ? "Underdogs" : `Underdogs start in ${wait} round${wait === 1 ? "" : "s"}`}</b>
-      {wait === 0
-        ? ` are ${s.gap} or more points under the leader: free draws, bets up to 3 and +1 on a winning bet. Lose a bet bigger than your points? Drink or Dare.`
-        : `: anyone ${s.gap} or more points under the leader.`}
-    </p>
+    <div className="v2-comeback">
+      <p><b>Underdogs</b> are {s.gap} or more points under the Leader.</p>
+      <ul>
+        <li>They draw free.</li>
+        <li>They can bet 3. A winning bet pays +1 more.</li>
+        <li>Lose a bet bigger than your points? Drink or Dare.</li>
+      </ul>
+    </div>
   );
 }
 
