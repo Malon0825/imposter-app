@@ -88,7 +88,7 @@ export function HandSheet({
               <PrivateRead view={view} who={who} />
             </div>
           )}
-          <p className="muted compact pc-rules">One active card per round. Passives wait if you play an active.</p>
+          <p className="muted compact pc-rules">Tap a card to read it. Play one Active card a round. Playing one stops your Passive cards that round.</p>
           {c.mine.hand.length === 0 ? (
             <p className="muted">No cards in hand.</p>
           ) : (
