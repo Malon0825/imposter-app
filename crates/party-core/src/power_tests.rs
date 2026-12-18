@@ -478,7 +478,7 @@ fn paid_draw_and_bet_stay_in_the_recap_through_the_final_view() {
 
     let reveal = g.round.reveal_at.unwrap();
     g.advance_reveals(reveal);
-    let verdict = &g.view(&host)["verdict"];
+    let verdict = g.view(&host)["verdict"].clone();
     let round_delta = verdict["my_round_delta"].as_i64().unwrap();
     assert_eq!(round_delta, verdict["my_delta"].as_i64().unwrap() - 2);
     g.advance_reveals(reveal + PERSONAL_BEAT);
@@ -491,6 +491,8 @@ fn paid_draw_and_bet_stay_in_the_recap_through_the_final_view() {
     assert_eq!(settled["after"], 5 + round_delta);
     let lines = settled["lines"].as_array().unwrap();
     assert!(lines.iter().any(|line| line["kind"] == "bet" && line["points"] != 0));
+    let bet_line = lines.iter().find(|line| line["kind"] == "bet").unwrap();
+    assert_eq!(verdict["my_bet"], bet_line["points"], "the verdict carries the viewer's own bet result");
     assert_eq!(lines.iter().map(|line| line["points"].as_i64().unwrap()).sum::<i64>(), round_delta);
 
     act(&mut g, &host, "punish", Value::Null).unwrap();

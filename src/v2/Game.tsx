@@ -743,6 +743,8 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
   const seats = useSeats(ctx, () => ({}));
   const delta = verdict?.my_round_delta ?? verdict?.my_delta;
   const result = mine ? ctx.outcome(mine, verdict?.my_role) : null;
+  // A caught Imposter scores 0; a loss is their bet. Say so, not "caught −1".
+  const betOnly = verdict?.my_bet != null && verdict.my_bet < 0 && delta === verdict.my_bet;
   return (
     <Table players={seats} dim>
       <Takeover show label="Verdict">
@@ -776,8 +778,9 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
                 <b>{result.headline}</b>
                 {delta != null && (
                   <span>
+                    {betOnly ? "Lost bet " : ""}
                     {delta > 0 ? "+" : delta < 0 ? "−" : ""}
-                    {Math.abs(delta)} {Math.abs(delta) === 1 ? "point" : "points"}
+                    {Math.abs(delta)}{betOnly ? "" : Math.abs(delta) === 1 ? " point" : " points"}
                   </span>
                 )}
               </div>

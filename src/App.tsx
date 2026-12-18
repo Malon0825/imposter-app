@@ -105,7 +105,7 @@ const initials = (name: string) => {
   ).toUpperCase();
 };
 const OUTCOME_HEADLINE: Record<RoundOutcome, string> = {
-  correct: "You got it",
+  correct: "You voted right",
   wrong: "You guessed wrong",
   escaped: "You escaped",
   caught: "You were caught",

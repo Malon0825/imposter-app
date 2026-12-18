@@ -68,6 +68,8 @@ export interface RoundVerdict {
   my_delta?: number | null;
   /** Change since the start of the round, including any paid draw. */
   my_round_delta?: number | null;
+  /** The viewer's own bet result this round (negative: a lost bet). */
+  my_bet?: number | null;
   my_role?: CastRole | null;
 }
 

@@ -53,7 +53,7 @@ export const CAST: Record<CastRole, {
   decoy: {
     name: "Decoy", side: "civilian", icon: "shuffle",
     title: "You are the decoy",
-    power: "Holds a related word. Must blend in without misleading.",
+    power: "5+ players: holds a related word. Blends in without misleading.",
     reminder: "Blend in. Listen for the real word.",
     vote: "Your vote stays private.",
     bet: "Confidence bet",
@@ -89,7 +89,7 @@ export function castCopy(role: CastRole, players: number) {
   if (role === "decoy" && baitDecoy(players))
     return {
       ...c,
-      power: "Holds the real word. Wants to look guilty.",
+      power: "3–4 players: holds the real word. Scores when voted for.",
       reminder: "Draw suspicion. Just don’t get convicted.",
       goal: "Pull votes onto yourself.",
     };

@@ -183,7 +183,7 @@ async function roundFlowSmoke(hostPage) {
     // Each player reads their own result before the room's results open.
     const personal = (player, name) =>
       player.page.locator(".v2-recap").getByRole("heading", { name, exact: true }).waitFor({ timeout: 8000 });
-    await Promise.all([personal(civilians[0], "You got it"), personal(imposter, "You escaped")]);
+    await Promise.all([personal(civilians[0], "You voted right"), personal(imposter, "You escaped")]);
     await capture(imposter.page, "personal-escape");
     // Every phone moves on from its own result to the room's.
     for (const player of players) {

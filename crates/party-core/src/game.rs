@@ -1769,7 +1769,9 @@ impl Game {
             "imposter_id":self.round.imposter,"escaped":escaped,"tied":self.round.accused.is_none(),
             "last_word":self.round.cards.last_word_right,
             "my_outcome":outcome(actor),"my_delta":delta(actor),"my_role":role_of(actor),
-            "my_round_delta":self.round.scores.get(actor).map(|s| s.after - s.before - s.draw_cost)
+            "my_round_delta":self.round.scores.get(actor).map(|s| s.after - s.before - s.draw_cost),
+            // The viewer's own bet result, so a caught Imposter's loss reads as the bet.
+            "my_bet":self.round.scores.get(actor).map(|s| s.bet)
         }));
         let visible_points = |p: &Player| {
             self.round
