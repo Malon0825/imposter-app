@@ -84,7 +84,7 @@ function Results({ctx}: {ctx: V2Ctx}) {
   return (
     <div className="v2-hud v2-hud-body v2-room">
       <Headline sub={"Round " + view.round_id + " results"}>
-        {ctx.name(result.imposter_id)} {result.escaped || result.last_word ? "got away" : "was caught"}
+        {ctx.name(result.imposter_id)} {result.escaped ? "got away" : result.last_word ? "was saved by Last Word" : "was caught"}
       </Headline>
       <div className="v2-room-scroll">
         <RoomResults view={view} />

@@ -565,6 +565,8 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   // An Underdog's winning bet pays +1 more (MECHANICS.md §7).
   const underdog = !!view.cards?.active && view.cards.underdogs.includes(view.my_id);
   const win = (stake: number) => (stake === 3 ? topPayout : stake) + (underdog ? 1 : 0);
+  // Losing a bet bigger than your points sends you to Drink or Dare.
+  const myPoints = view.players.find((p) => p.id === view.my_id)?.points ?? 0;
   const betTitle = role ? CAST[role].bet : view.private_role?.imposter ? "Bet on your escape" : "Confidence bet";
   const ready = crew ? !!ballot.accomplice && !!ballot.decoy : detective ? !!ballot.vote && !!ballot.accomplice : !!ballot.vote;
   const locked = !!view.my_vote;
@@ -653,7 +655,9 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
                       ? `${betTitle}: win +${win(ballot.bet)}, lose −${ballot.bet}`
                       : `${betTitle} · optional`}
                 </p>
-                {underdog && <p className="v2-line v2-underdog-line">Underdog: bet up to 3, +1 on a win</p>}
+                {underdog && <p className="v2-line v2-underdog-line">
+                  {ballot.bet > myPoints ? `Underdog: lose this bet and it's Drink or Dare` : "Underdog: bet up to 3, +1 on a win"}
+                </p>}
               </>
             )}
           </div>

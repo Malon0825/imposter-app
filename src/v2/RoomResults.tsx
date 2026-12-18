@@ -45,7 +45,7 @@ export function RoomResults({ view }: { view: View }) {
         <div className="rr-mug">
           {imposter && <Portrait player={imposter} />}
           <span className="rr-mug-stamp">
-            <Stamp tone={result.escaped || result.last_word ? "brass" : "red"}>{result.escaped || result.last_word ? "Escaped" : "Guilty"}</Stamp>
+            <Stamp tone={result.escaped || result.last_word ? "brass" : "red"}>{result.escaped ? "Escaped" : result.last_word ? "Saved" : "Guilty"}</Stamp>
           </span>
         </div>
         <div className="rr-case-text">
