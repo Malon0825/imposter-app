@@ -28,8 +28,8 @@ export async function act(i, kind, value = null) {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A fresh party of `count` players, everyone ready. */
-export async function create(count = 7, { cards = true, target = 15 } = {}) {
-  const host = await post("create", { name: "Driver table", player: NAMES[0], wifi: "Home Wi-Fi" });
+export async function create(count = 7, { cards = true, target = 15, name = "Driver table" } = {}) {
+  const host = await post("create", { name, player: NAMES[0], wifi: "Home Wi-Fi" });
   table = [host];
   for (const name of NAMES.slice(1, count)) table.push(await post("join", { invitation: host.credentials.native_invitation, player: name }));
   for (let i = 1; i < table.length; i++) await act(i, "ready", true);
