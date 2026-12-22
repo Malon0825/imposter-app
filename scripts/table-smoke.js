@@ -157,7 +157,8 @@ async function table(page) {
       for(let n=0;n<size;n++){
         const v=await state(party);
         if(v.phase!=="punishment")break;
-        await page.getByText("Drink or Dare",{exact:true}).first().waitFor();
+        // The title reads "Drink or Dare?" when the host is the one choosing.
+        await page.locator(".dd").first().waitFor();
         await capture("24-drink-or-dare-host");
         const actor=all.find(s=>s.credentials.player_id===v.punishment.player_id);
         if(n===0)await showGuest(actor,"24-drink-or-dare",".dd-pair");

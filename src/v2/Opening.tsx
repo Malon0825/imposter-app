@@ -302,7 +302,7 @@ export function Draw({ ctx }: { ctx: V2Ctx }) {
                 </button>
               )}
               <p className="v2-line">{shown ? "Only you can see this card." : "Tap to reveal your card."}</p>
-              <GameButton disabled={ctx.busy} onClick={() => ctx.send("draw_ready")}>
+              <GameButton variant={shown ? "primary" : "secondary"} disabled={ctx.busy} onClick={() => ctx.send("draw_ready")}>
                 {shown ? "Continue" : "Keep it sealed"}
               </GameButton>
             </>
@@ -336,7 +336,8 @@ export function Draw({ ctx }: { ctx: V2Ctx }) {
 
 /* ---------- Role reveal ---------- */
 
-export function Roles({ ctx }: { ctx: V2Ctx }) {
+/** Your role, first dealt or (review) opened again with Check my card. */
+export function Roles({ ctx, review = false }: { ctx: V2Ctx; review?: boolean }) {
   const { view, role: r } = ctx;
   const reduced = useReducedMotion();
   const mine = view.private_role;
@@ -350,7 +351,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
   const topic = view.catalog.find((t) => t.id === view.topic_vote?.selected_topic)?.name;
   const rule = view.round_rule && view.round_rule !== "classic" ? ROUND_RULES[view.round_rule].name : null;
   // Ready: everyone else is still looking. The seal keeps your role close.
-  if (view.role_ready) {
+  if (view.role_ready && !review) {
     return (
       <Table players={seats} dim>
         <div className="v2-hud v2-hud-body">
@@ -369,8 +370,8 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
           {!r.revealed ? (
             <>
               <h1 className="v2-role-title">For your eyes only</h1>
-              {(view.topic_vote?.leaders.length ?? 0)>1 && <p>Picked from a tie</p>}
-              {view.topic_vote?.counts && <details className="v2-tally">
+              {!review && (view.topic_vote?.leaders.length ?? 0)>1 && <p>Picked from a tie</p>}
+              {!review && view.topic_vote?.counts && <details className="v2-tally">
                 <summary>View topic votes</summary>
                 <ul>{Object.entries(view.topic_vote.counts).sort((a,b)=>b[1]-a[1]).map(([id,n])=>
                   <li key={id}>{view.catalog.find(t=>t.id===id)?.name} · {n}</li>)}</ul>
@@ -383,6 +384,7 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
                 <GameButton disabled={ctx.busy} onClick={r.reveal}>
                   Reveal my role
                 </GameButton>
+                {review && <GameButton variant="secondary" onClick={ctx.endReview}>Back to the table</GameButton>}
               </Actions>
             </>
           ) : role && !r.seen ? (
@@ -431,8 +433,8 @@ export function Roles({ ctx }: { ctx: V2Ctx }) {
               <p className="v2-line">{role ? castCopy(role, players).reminder : mine?.imposter ? "Blend in. Keep them guessing." : "Give a clue. Don't say the word."}</p>
               {mine?.imposter && <Stamp>IMPOSTER</Stamp>}
               <Actions>
-                <GameButton disabled={ctx.busy} onClick={r.hide}>
-                  {view.paused ? "Hide my role" : "Hide & ready"}
+                <GameButton disabled={ctx.busy} onClick={review ? ctx.endReview : r.hide}>
+                  {review ? "Hide & return" : view.paused ? "Hide my role" : "Hide & ready"}
                 </GameButton>
               </Actions>
             </>

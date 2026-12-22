@@ -16,8 +16,8 @@ export const CAST: Record<CastRole, {
 }> = {
   imposter: {
     name: "Imposter", side: "imposter", icon: "eye",
-    title: "You are the imposter",
-    power: "Gets a hint. Names the accomplice and the decoy.",
+    title: "You are the Imposter",
+    power: "Gets a hint. Names the Accomplice and the Decoy.",
     reminder: "Blend in. Watch for a wink.",
     vote: "Name both. Escape to score.",
     bet: "Escape bet",
@@ -25,34 +25,34 @@ export const CAST: Record<CastRole, {
   },
   accomplice: {
     name: "Accomplice", side: "imposter", icon: "people",
-    title: "You are the accomplice",
-    power: "Knows the word and the imposter. Wins with the escape.",
+    title: "You are the Accomplice",
+    power: "Knows the word and the Imposter. Wins with the escape.",
     reminder: "Wink once. Don’t let the Detective see.",
     vote: "Your vote stays private.",
     bet: "Escape bet",
-    goal: "Help the imposter escape.",
+    goal: "Help the Imposter escape.",
   },
   detective: {
     name: "Detective", side: "civilian", icon: "search",
-    title: "You are the detective",
-    power: "Clears one player. Names the imposter and the accomplice.",
+    title: "You are the Detective",
+    power: "Clears one player. Names the Imposter and the Accomplice.",
     reminder: "Watch for winks. Anyone can claim your badge.",
-    vote: "Name both. Your bet rides on the accomplice.",
+    vote: "Name both. Your bet rides on the Accomplice.",
     bet: "Accomplice bet",
-    goal: "Catch the imposter and the accomplice.",
+    goal: "Catch the Imposter and the Accomplice.",
   },
   judge: {
     name: "Judge", side: "civilian", icon: "shield",
-    title: "You are the judge",
-    power: "Vote counts twice. Breaks ties that catch the imposter.",
+    title: "You are the Judge",
+    power: "Vote counts twice. Breaks ties that catch the Imposter.",
     reminder: "Your vote counts twice. Make it count.",
     vote: "Your vote counts twice.",
     bet: "Confidence bet",
-    goal: "Catch the imposter. Your vote counts twice.",
+    goal: "Catch the Imposter. Your vote counts twice.",
   },
   decoy: {
     name: "Decoy", side: "civilian", icon: "shuffle",
-    title: "You are the decoy",
+    title: "You are the Decoy",
     power: "5+ players: holds a related word. Blends in without misleading.",
     reminder: "Blend in. Listen for the real word.",
     vote: "Your vote stays private.",
@@ -61,12 +61,12 @@ export const CAST: Record<CastRole, {
   },
   gambler: {
     name: "Gambler", side: "civilian", icon: "flash",
-    title: "You are a gambler",
+    title: "You are a Gambler",
     power: "A winning bet of 3 pays +5.",
     reminder: "Read the room, then bet big.",
     vote: "Your vote stays private.",
     bet: "Gambler’s bet",
-    goal: "Catch the imposter. Bet big.",
+    goal: "Catch the Imposter. Bet big.",
   },
 };
 
@@ -103,10 +103,10 @@ export function castCopy(role: CastRole, players: number) {
   if (role === "judge" && !judgeDoubles(players))
     return {
       ...c,
-      power: "Breaks any tie that catches the imposter.",
+      power: "Breaks any tie that catches the Imposter.",
       reminder: "A tie is yours to break.",
       vote: "You break the tie.",
-      goal: "Catch the imposter. Ties are yours.",
+      goal: "Catch the Imposter. Ties are yours.",
     };
   return c;
 }

@@ -2,7 +2,7 @@ async function checkBrowserCapacity(page) {
   // Full Cast shows the role on its own screen before the card, once per round per tab.
   const passRoleStage = async (p) => {
     const see = p.getByRole("button", { name: /^See my/ });
-    await see.or(p.locator(".role-heading.revealed")).first().waitFor();
+    await see.or(p.locator(".v2-word")).first().waitFor();
     if (await see.count()) await see.click();
   };
   const base = new URL(page.url()).origin;
@@ -49,7 +49,7 @@ async function checkBrowserCapacity(page) {
       .getByRole("textbox", { name: "Your name", exact: true })
       .fill(`Player ${i + 1}`);
     await p.getByRole("button", { name: "Join party", exact: true }).click();
-    await p.getByRole("button", { name: "I’m ready", exact: true }).click();
+    await p.getByRole("button", { name: "I'm ready", exact: true }).click();
     const saved = await p.evaluate(() =>
       JSON.parse(localStorage.getItem("imposter.web.session.v1")),
     );
@@ -78,7 +78,7 @@ async function checkBrowserCapacity(page) {
   for (const g of guests) {
     await g.page.getByRole("button", { name: "Food", exact: true }).click();
     await g.page
-      .getByRole("button", { name: "Lock my vote", exact: true })
+      .getByRole("button", { name: "Lock my votes", exact: true })
       .click();
   }
   // The host deals as soon as the last topic ballot locks.
@@ -112,37 +112,32 @@ async function checkBrowserCapacity(page) {
   await act("vote", hostVote);
   for (const [i, g] of guests.entries()) {
     // Wait for the ballot itself, or the crew check below can run too early.
-    await g.page.locator(".ballot-row, .crew-ballot").first().waitFor();
+    const tags = g.page.locator("button.v2-tag-button");
+    const unmarked = tags.filter({ hasNotText: /Your suspect|Accomplice|Decoy/ });
+    await tags.first().waitFor();
     if (await g.page.getByRole("heading", { name: "Find your crew", exact: true }).count()) {
-      await g.page.getByRole("group", { name: "Your accomplice?" }).locator("button:not([disabled])").first().click();
-      await g.page.getByRole("group", { name: "The decoy?" }).locator("button:not([disabled])").first().click();
+      await tags.first().click();
+      await unmarked.last().click();
     } else {
-      const alex = g.page.locator(".ballot-row").filter({ hasText: "Alex" });
-      await (await alex.isDisabled() ? g.page.locator(".ballot-row:not([disabled])").first() : alex).click();
-      const sidePick = g.page.getByRole("group", { name: "Who’s the accomplice?" });
-      if (await sidePick.count()) await sidePick.locator("button:not([disabled])").last().click();
+      const alex = tags.filter({ hasText: "Alex" });
+      // The Detective cannot vote the player they cleared, so it isn't a button.
+      await ((await alex.count()) ? alex : tags.first()).click();
+      if (await g.page.getByRole("tab", { name: "The Accomplice" }).count()) await unmarked.last().click();
     }
-    await g.page
-      .getByRole("button", { name: "Confirm vote", exact: true })
-      .click();
+    await g.page.getByRole("button", { name: "Lock my vote", exact: true }).click();
     if (i === 9) {
       await g.page
         .getByRole("heading", { name: "Your vote is locked", exact: true })
         .waitFor();
-      assert(
-        (await g.page.locator(".progress-dots > i").count()) === 12,
-        "Progress did not include every player",
-      );
+      await g.page.getByText(/1[01] of 12 voted/).first().waitFor();
       const metrics = await g.page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth > innerWidth,
-        dots: document.querySelector(".progress-dots").getBoundingClientRect()
-          .right,
+        tags: Math.max(...[...document.querySelectorAll(".v2-seat-tag .v2-tag")].map((e) => e.getBoundingClientRect().right)),
+        seats: document.querySelectorAll(".v2-seat-tag").length,
         width: innerWidth,
       }));
-      assert(
-        !metrics.overflow && metrics.dots <= metrics.width,
-        "12-player progress overflowed the phone",
-      );
+      assert(metrics.seats === 11, "The table did not seat every other player");
+      assert(!metrics.overflow && metrics.tags <= metrics.width, "12-player table overflowed the phone");
       await g.page.screenshot({
         path: "output/playwright/web-twelve-vote-progress.png",
       });

@@ -158,6 +158,7 @@ async function checkMotion(page) {
         }),
       { selector, duration },
     );
+  const lobby = () => page.locator(".v2-topbar-label").filter({ hasText: "Friday night" }).waitFor();
   const rest = async () => {
     // Allow a busy emulator/browser host time to deliver animation frames.
     await page.waitForFunction(() => {
@@ -235,9 +236,7 @@ async function checkMotion(page) {
   await page
     .getByRole("button", { name: "Keep app open instead", exact: true })
     .click();
-  await page
-    .getByRole("heading", { name: "Friday night", exact: true })
-    .waitFor();
+  await lobby();
   await rest();
 
   // A short drag returns; a deliberate drag dismisses. Repeat without ghost sheets.
@@ -255,7 +254,7 @@ async function checkMotion(page) {
     await page.waitForTimeout(500);
   };
   await page
-    .getByRole("button", { name: "Show invitation QR code", exact: true })
+    .getByRole("button", { name: /Invite/ })
     .click();
   await page.waitForTimeout(450);
   await dragHandle(25);
@@ -271,7 +270,7 @@ async function checkMotion(page) {
   );
   for (let i = 0; i < 20; i++) {
     await page
-      .getByRole("button", { name: "Show invitation QR code", exact: true })
+      .getByRole("button", { name: /Invite/ })
       .click({ force: true });
     await page.waitForTimeout(65);
     await page.keyboard.press("Escape");
@@ -282,9 +281,8 @@ async function checkMotion(page) {
     "Sheet left the page scroll locked",
   );
 
-  await page
-    .getByRole("button", { name: "Topic settings", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Topics", exact: true }).click();
   const topic = page.locator(".topic-tile").filter({ hasText: "Animals" });
   await topic.waitFor();
   await rest();
@@ -327,9 +325,7 @@ async function checkMotion(page) {
     .getByRole("button", { name: "Close topic search", exact: true })
     .click();
   await page.getByRole("button", { name: "Save topics", exact: true }).click();
-  await page
-    .getByRole("heading", { name: "Friday night", exact: true })
-    .waitFor();
+  await lobby();
 
   const phase = async (name, extra = {}) => {
     await page.evaluate(
@@ -354,71 +350,44 @@ async function checkMotion(page) {
   };
   await phase("roles", { private_role: { imposter: false, clue: "Dog" } });
   const [roleFrames] = await Promise.all([
-    frames(".role-flip", 700),
+    frames(".v2-word", 700),
     page.getByRole("button", { name: "Reveal my role", exact: true }).click(),
   ]);
   assert(
-    roleFrames.some((f) => f.angle > 10 && f.angle < 170),
-    "No intermediate role-card frame was observed",
+    roleFrames.some((f) => f.opacity > 0.02 && f.opacity < 0.98),
+    "No intermediate word-card frame was observed",
   );
   await page.waitForTimeout(200);
   await capture("role-rest");
-  // Background concealment happens synchronously, before a React render or flip.
-  const concealed = await page.evaluate(() => {
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      value: true,
-    });
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "hidden",
-    });
-    document.dispatchEvent(new Event("visibilitychange"));
-    return getComputedStyle(document.querySelector(".role-back")).visibility;
-  });
-  assert(concealed === "hidden", "Secret was visible after backgrounding");
+  // Background concealment happens synchronously, before a React render.
+  const hide = (value) =>
+    page.evaluate((value) => {
+      if (value) {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      } else {
+        delete document.hidden;
+        delete document.visibilityState;
+      }
+      document.dispatchEvent(new Event("visibilitychange"));
+      return [...document.querySelectorAll(".v2-word")].every((e) => getComputedStyle(e).visibility === "hidden");
+    }, value);
+  assert(await hide(true), "Secret was visible after backgrounding");
   await page.waitForTimeout(100);
-  await page.evaluate(() => {
-    delete document.hidden;
-    delete document.visibilityState;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await page
-    .getByRole("button", { name: "Reveal my role", exact: true })
-    .waitFor();
+  await hide(false);
+  await page.getByRole("button", { name: "Reveal my role", exact: true }).waitFor();
   assert(
     (await page.locator(".secret-word").count()) === 0,
     "Secret content survived concealment",
   );
-  await page
-    .getByRole("button", { name: "Reveal my role", exact: true })
-    .click();
-  await page.waitForTimeout(450);
-  // A guest's header has How to play, which leaves the card and conceals it.
-  // The host's has the invitation QR instead, which hides the card while open.
-  const help = page.getByRole("button", { name: "How to play", exact: true });
-  if (await help.count()) {
-    await help.click();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Reveal my role", exact: true })
-      .waitFor();
-  } else {
-    await page.getByRole("button", { name: "Show invitation QR code", exact: true }).click();
-    assert(
-      await page.evaluate(() => document.documentElement.hasAttribute("data-private-concealed")),
-      "The invitation opened over a visible secret",
-    );
-    await page.getByRole("button", { name: "Close invitation", exact: true }).click();
-  }
 
   // Fast local work must not flash a spinner; slow work must remain single-shot.
-  await phase("discussion");
+  await phase("discussion", { clue_turn: 1, clues: [], vote_ready_ids: ["alex", "sam", "mia", "ben"], vote_waiting: [] });
   await page.evaluate(() => {
     window.__motionTest.delay = 700;
   });
   await page
-    .getByRole("button", { name: "Open voting", exact: true })
+    .getByRole("button", { name: "Open the vote", exact: true })
     .click({ clickCount: 2, delay: 20 });
   await page.waitForTimeout(100);
   assert(
@@ -431,7 +400,7 @@ async function checkMotion(page) {
     "Slow work did not show progress",
   );
   await page
-    .getByRole("heading", { name: "Who is the imposter?", exact: true })
+    .getByRole("heading", { name: "Who's the Imposter?", exact: true })
     .waitFor();
   assert(
     (await page.evaluate(
@@ -442,8 +411,8 @@ async function checkMotion(page) {
   await page.evaluate(() => {
     window.__motionTest.delay = 0;
   });
-  await page.locator(".ballot-row").filter({ hasText: "Mia" }).click();
-  await page.getByRole("button", { name: "Confirm vote", exact: true }).click();
+  await page.locator("button.v2-tag-button").filter({ hasText: "Mia" }).click();
+  await page.getByRole("button", { name: "Lock my vote", exact: true }).click();
   await page
     .getByRole("heading", { name: "Your vote is locked", exact: true })
     .waitFor();
@@ -454,7 +423,7 @@ async function checkMotion(page) {
     const f = window.__motionTest;
     f.view.players = Array.from({ length: 12 }, (_, i) => ({
       ...f.players[i % 4],
-      id: "player-" + i,
+      id: i ? "player-" + i : "alex",
       name: "Player " + i,
     }));
     f.view.vote_count = 9;
@@ -463,87 +432,39 @@ async function checkMotion(page) {
   await page.waitForTimeout(750);
   assert(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () => document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll(".v2-seat-tag").length === 11,
     ),
-    "Twelve-player progress overflowed the phone",
+    "Twelve-player table overflowed the phone",
   );
   await capture("twelve-player-progress");
   await page.setViewportSize({ width: 390, height: 750 });
 
-  const result = {
-    imposter_id: "sam",
-    word: "Dog",
-    accused_id: "mia",
-    escaped: true,
-    my_vote: "mia",
-    earned: 0,
-    was_imposter: false,
-    score: { before: 0, base: 0, bet: 0, streak: 0, bluff: 0, penalty: 0, after: 0 }, imposter_bonus: 0, report_penalty: 0, report_round: null,
-  };
-  await page.evaluate(() => {
-    const f = window.__motionTest;
-    f.players[1].points = 2;
-    f.players[1].earned = 2;
-    f.players[2].points = 1;
-    f.players[2].earned = 1;
-  });
-  // Start sampling before phase delivery so the complete count-up is observed.
-  const scorePromise = frames(".rank-row:first-child .score strong", 1400);
-  await phase("rankings", { result });
-  const scoreFrames = await scorePromise;
-  const scoreValues = scoreFrames.map((f) => Number(f.text));
+  await phase("ended");
+  await page.waitForTimeout(600);
   assert(
-    scoreValues.at(-1) === 2 && scoreValues.some((v) => v < 2),
-    "Score did not count up to the authoritative total",
-  );
-  assert(
-    scoreValues.every((v, i) => i === 0 || v >= scoreValues[i - 1]),
-    "Score count-up overshot or reversed",
-  );
-  await phase("ended", { result });
-  await page.waitForTimeout(1600);
-  assert(
-    (await page.locator(".confetti-burst").count()) === 0,
-    "Celebration particles were not cleaned up",
-  );
-  assert(
-    (await page.locator(".confetti > i").count()) === 16,
-    "Resting final composition changed",
+    await page.locator(".v2-finale .v2-actions .v2-button").last().evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight),
+    "The last screen hid its way home",
   );
   await capture("final-rest");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole('button',{name:'Back to home',exact:true}).click();
-  await page.getByRole('button',{name:'Host party',exact:true}).waitFor();
-  await page.evaluate(()=>{const f=window.__motionTest;Object.assign(f.view,{phase:'lobby',result:null,my_vote:null,private_role:null,role_ready:false});f.view.revision++;});
-  await page.getByRole('button',{name:'Host party',exact:true}).click();
-  await page.getByRole('button',{name:'Continue',exact:true}).click();
-  await page.getByRole('button',{name:'Keep app open instead',exact:true}).click();
-  await page.getByRole('heading',{name:'Friday night',exact:true}).waitFor();
-  await phase("roles", { private_role: { imposter: false, clue: "Dog" } });
-  await page
-    .getByRole("button", { name: "Reveal my role", exact: true })
-    .click();
-  await page.waitForTimeout(40);
-  const reducedAngle = await page
-    .locator(".role-flip")
-    .evaluate((e) => new DOMMatrixReadOnly(getComputedStyle(e).transform).m11);
-  assert(
-    reducedAngle < -0.99,
-    "Reduced motion still animated the private reveal",
-  );
-  await phase("ended", { result });
-  assert(
-    (await page.locator(".confetti-burst").count()) === 0,
-    "Reduced motion played celebration particles",
-  );
   await page.getByRole("button", { name: "Back to home", exact: true }).click();
   await page.getByRole("button", { name: "Host party", exact: true }).waitFor();
+  await page.evaluate(() => {
+    const f = window.__motionTest;
+    Object.assign(f.view, { phase: "lobby", result: null, my_vote: null, private_role: null, role_ready: false });
+    f.view.revision++;
+  });
+  await page.getByRole("button", { name: "Host party", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Keep app open instead", exact: true }).click();
+  await lobby();
+  await phase("roles", { private_role: { imposter: false, clue: "Dog" } });
+  await page.getByRole("button", { name: "Reveal my role", exact: true }).click();
+  await page.waitForTimeout(40);
   assert(
-    (await page
-      .locator(".welcome-float")
-      .evaluate((e) => getComputedStyle(e).transform)) === "none",
-    "Reduced motion kept ambient movement",
+    await page.locator(".v2-word").evaluate((e) => Number(getComputedStyle(e).opacity) === 1),
+    "Reduced motion still animated the private reveal",
   );
   return {
     passed: true,
@@ -551,21 +472,16 @@ async function checkMotion(page) {
     rapidSheetCycles: 20,
     rapidSelections: 20,
     press: { pressed, released },
-    intermediateRoleFrames: roleFrames.filter(
-      (f) => f.angle > 10 && f.angle < 170,
-    ).length,
-    scoreValues: [...new Set(scoreValues)],
+    intermediateRoleFrames: roleFrames.filter((f) => f.opacity > 0.02 && f.opacity < 0.98).length,
     checks: [
       "forward/back direction",
       "rest states",
       "sheet drag and return",
       "rapid interruption",
       "immediate private concealment",
-      "help return privacy",
       "slow action feedback and duplicate protection",
-      "12-player progress",
-      "monotonic scores",
-      "bounded celebration",
+      "12-player table",
+      "last screen within reach",
       "reduced motion",
     ],
   };

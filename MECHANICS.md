@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-12-18, version 2.0.0.
+Last checked against the code: 2026-12-22, version 2.0.0.
 
 ## Words players see
 
@@ -229,7 +229,7 @@ Code: `cards.rs` (rules), `power.rs` (game wiring). Data: `crates/party-core/con
 | Opening Act | C · role reveal | You speak first in clue turn 1 | — |
 | Put on the Spot | C · discussion, player | They owe a clue, pinned on the board. A logged clue, a Performed mark or the host clears it. Open vote asks the host to confirm while one is owed. | — |
 | Anonymous Tip | C · discussion, player | "Someone suspects X" appears when voting opens. The owner stays hidden. | — |
-| On the Record | C · discussion, player | Your vote is shown now and locked; +2 if it names the Imposter. **For the Imposter it's cover only and locks nothing.** | — |
+| On the Record | C · discussion, player | Your vote is shown now and locked; +2 if it names the Imposter. The ballot opens with that suspect already set (`Voting`, `src/v2/Game.tsx`); a Detective still picks the Accomplice. **For the Imposter it's cover only and locks nothing.** | — |
 | Word Count | C · discussion | Private: the number of letters in the real word | Accomplice, Detective, Judge, Gambler |
 | Cover Story | C · discussion | You claim a role publicly; results show if it was true | — |
 | Second Opinion | C · ballot, player | Backup suspect: if your vote was wrong and the backup is the Imposter, your read counts as right (points, no Drink or Dare). The bet still settles on the real vote. | Imposter, Accomplice |

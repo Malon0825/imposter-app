@@ -190,7 +190,7 @@ function fitScene(scene: HTMLDivElement | null) {
       if (r.right + dx < h.left || r.left + dx > h.right) continue;
       dy = Math.max(dy, h.bottom + 2 - r.top);
     }
-    if (dy > 0) t.style.setProperty("--tag-drop", `${Math.round(Math.min(dy, 18))}px`);
+    if (dy > 0) t.style.setProperty("--tag-drop", `${Math.round(Math.min(dy, 30))}px`);
   });
   const stage = scene.querySelector<HTMLElement>(".v2-stage");
   const actions = scene.parentElement?.querySelector<HTMLElement>(".v2-hud-body .v2-actions");
