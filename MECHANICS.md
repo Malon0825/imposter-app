@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-12-22, version 2.0.0.
+Last checked against the code: 2026-12-22, version 2.0.1.
 
 ## Words players see
 
