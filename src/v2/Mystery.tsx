@@ -46,19 +46,36 @@ function useCase() {
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, []);
+  const now = CASES[at];
   useEffect(() => {
     if (!awake) return;
     const [next, ms] = NEXT[beat];
-    const timer = window.setTimeout(() => {
+    let live = true;
+    let timer = 0;
+    const turn = () => {
+      if (!live) return;
       if (next === "dark") {
         setPicked(null);
         setAt((n) => (n + 1) % CASES.length);
       }
       setBeat(next);
+    };
+    timer = window.setTimeout(() => {
+      if (beat !== "dark") return turn();
+      // The lamp waits for all three faces, so nobody pops in under the light.
+      const faces = now.cast.map((look) => {
+        const img = new Image();
+        img.src = `/art/v2/${look}-seat.webp`;
+        return img.decode().catch(() => {});
+      });
+      const enough = new Promise((done) => { timer = window.setTimeout(done, 4000); });
+      void Promise.race([Promise.all(faces), enough]).then(turn);
     }, ms);
-    return () => clearTimeout(timer);
-  }, [beat, awake]);
-  const now = CASES[at];
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [beat, awake, now]);
   useEffect(() => {
     preloadLooks(now.cast, ["seat", "talk", "caught", "cheer"]);
     preloadLooks(CASES[(at + 1) % CASES.length].cast, ["seat"]);
