@@ -1232,7 +1232,7 @@ export default function App() {
       await cancel().catch(() => {});
     }
     setScanning(false);
-    document.body.classList.remove("camera-active");
+    document.documentElement.classList.remove("camera-active");
   };
   const scan = async () => {
     scanCancelled.current = false;
@@ -1248,7 +1248,7 @@ export default function App() {
           throw new Error(
             "Camera access is off. Enable it in app settings or paste an invitation.",
           );
-        document.body.classList.add("camera-active");
+        document.documentElement.classList.add("camera-active");
         const result = await scan({ windowed: true, formats: [Format.QRCode] });
         await readInvitation(result.content);
       } else {

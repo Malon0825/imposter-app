@@ -40,6 +40,15 @@ async function welcome(page) {
     await capture(p,"05-join-wifi");
     await button(p,"Check connection").click();
     await button(p,"Join party").click();
+    // The installed app draws the camera behind the page, so nothing may paint over it.
+    const covered=await p.evaluate(()=>{
+      document.documentElement.classList.add("camera-active");
+      const solid=[document.documentElement,document.body,...document.querySelectorAll("#root,.app-shell,.screen")]
+        .filter(e=>getComputedStyle(e).backgroundColor!=="rgba(0, 0, 0, 0)").map(e=>e.className||e.tagName);
+      document.documentElement.classList.remove("camera-active");
+      return solid;
+    });
+    if(covered.length)throw Error("The scanner camera is covered by "+covered.join(", "));
     await p.getByRole("textbox",{name:"Your name"}).fill("Lin");
     const look=(await page.locator(".v2-lobby-buttons img").getAttribute("src")).includes("fan-")?"beret":"fan";
     await button(p,look).click();

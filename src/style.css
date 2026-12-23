@@ -1852,6 +1852,7 @@ strong {
   animation: scanpulse 2s infinite;
 }
 .camera-active,
+.camera-active body,
 .camera-active #root,
 .camera-active .app-shell,
 .camera-active .screen {
