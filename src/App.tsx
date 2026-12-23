@@ -33,6 +33,7 @@ import { parseInvitation, isShortInvitation, androidAppLink } from "./invitation
 import { preferences, requestId } from "./storage";
 import { preload, preloadGroup, preloadLooks } from "./v2/art";
 import { isLook } from "./v2/looks";
+import { Suspects } from "./v2/Mystery";
 import type {
   Credentials,
   DeviceStatus,
@@ -1641,7 +1642,7 @@ export default function App() {
             }
           />
           <div className="web-join-heading">
-            <Cards />
+            <Suspects />
             <h1>{details?.name || parsed?.native.party_name || "One room. One secret."}</h1>
             <p className="muted">
               {details
@@ -1650,6 +1651,7 @@ export default function App() {
                   ? "Your party link"
                   : "Your host has the invitation."}
             </p>
+            {details && <p className="op-hook">Someone at this table won’t know the word.</p>}
           </div>
           <div className="setting-row">
             <Icon name="wifi" />

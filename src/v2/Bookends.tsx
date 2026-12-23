@@ -1,24 +1,25 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Art, GameButton, V2Root, Actions, RingButton, Plaque, Drawer } from "./hud";
 import { Table } from "./Table";
+import { Mystery } from "./Mystery";
 import { LOOKS } from "./looks";
 import type { View } from "../types";
 import { Portrait } from "./RoundEnd";
 
 export function Home({host,join,help}: {host:()=>void;join:()=>void;help:()=>void}) {
   return <V2Root className="v2-app">
-    <Table players={["beret","brooch","monocle"].map(look=>({id:look,name:"",look}))}
-      stage={<div className="v2-home-deck">{[1,2,3].map(n=><Art key={n} name="card-back-sm"/>)}</div>}>
+    <Mystery>{line => (
       <div className="v2-hud v2-home">
         <div className="v2-home-help"><RingButton label="How to play" icon="help" onClick={help}/></div>
-        <h1>IMPOSTER</h1>
+        <h1 aria-label="IMPOSTER">{[..."IMPOSTER"].map((c,i)=><span key={i} aria-hidden="true" style={{"--n":i} as CSSProperties}>{c}</span>)}</h1>
         <p>Find the one who doesn’t know the word.</p>
         <Actions>
+          {line}
           <GameButton onClick={host}>Host party</GameButton>
           <GameButton variant="secondary" onClick={join}>Join party</GameButton>
         </Actions>
       </div>
-    </Table>
+    )}</Mystery>
   </V2Root>;
 }
 

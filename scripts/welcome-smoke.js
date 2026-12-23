@@ -8,6 +8,14 @@ async function welcome(page) {
   };
   await page.setViewportSize({width:390,height:844});
   await button(page,"Host party").waitFor();
+  // The opening case plays itself; tapping a face settles it.
+  for(const [width,height] of [[320,568],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await page.reload();
+    await page.getByText("Tap a face").waitFor();
+    await button(page,"Suspect 2").click({timeout:5000});
+    await page.getByText(/You caught the Imposter!|Fooled you!/).waitFor();
+  }
   await capture(page,"01-home");
   await button(page,"Host party").click();
   await page.getByRole("textbox",{name:"Your name"}).fill("Rico");
