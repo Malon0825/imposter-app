@@ -1377,7 +1377,7 @@ button.v2-seat-box {
 .v2-home-deck img:first-child { transform: rotate(-14deg); }
 .v2-home-deck img:last-child { transform: rotate(14deg); }
 .illustrated-shell:not(.is-scanning) > .screen:is(.screen-create,.screen-host_setup,.screen-scan,.screen-wifi,.screen-invitation,.screen-web_join,.screen-identity,.screen-recover,.screen-story,.screen-help,.screen-session_setup,.screen-topics,.screen-reconnecting) {
-  background: linear-gradient(#12110c44,#17100b9c 32%,#16100ae8 83%),url(/art/v2/room-back.webp) center top/auto max(72dvh,540px) no-repeat,#17110c;
+  background: linear-gradient(#12110c44,#17100b9c 32%,#16100ae8 83%),url(/art/v2/room-back.webp) center top/max(100%,41.2dvh,308px) auto no-repeat,#17110c;
   color:#fff1d8;
 }
 .illustrated-shell .screen:not(:has(.v2-app)) > h1 { font:700 clamp(27px,8.2vw,38px)/1.02 Fredoka,sans-serif; text-align:center; text-shadow:0 2px 5px #150c04; }
@@ -1518,4 +1518,79 @@ button.v2-seat-box {
   }
   .v2-seat-tag .v2-tag:has(.v2-order) { padding-left: 9px; }
   .v2-scene.crowded .v2-seat-tag .v2-tag { max-width: min(16vw, 72px); }
+}
+
+/* ---------- The first screen: a case that plays itself (Mystery.tsx) ---------- */
+.v2-home :is(h1,p) { pointer-events: none; }
+/* A blurred shadow per letter would smear over the letter before it. */
+.v2-home h1 span { display: inline-block; text-shadow: 0 5px #321c0e; animation: op-letter 520ms calc(var(--n) * 55ms + 350ms) cubic-bezier(.22,1,.36,1) backwards; }
+@keyframes op-letter { from { opacity: 0; transform: translateY(-26px) rotate(-9deg); } }
+/* The dark is one oversized sheet with a hole in it: moving it moves the light. */
+.op-dark { position: absolute; inset: 0; max-width: 480px; margin: 0 auto; overflow: hidden; z-index: 5; pointer-events: none; }
+.op-dark i {
+  position: absolute; top: 0; bottom: 0; left: -100%; width: 300%;
+  transform: translateX(calc((var(--at) - 50) * 0.3333%));
+  background: radial-gradient(ellipse 15% 32% at 50% 40%, transparent 35%, #05080599 75%, #050805d9 100%);
+  opacity: 0; transition: opacity 600ms ease, transform 520ms cubic-bezier(.22,1,.36,1);
+}
+.op-dark:is(.clue0,.clue1,.clue2) i { opacity: .8; }
+.op-dark.verdict i { opacity: 1; }
+.op-dark::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 26% at 50% 24%, #050805a6, #050805f5 80%); opacity: 0; }
+.op-dark.dark::after { opacity: 1; }
+.op-dark.word::after { animation: op-lamp 900ms linear both; }
+@keyframes op-lamp { 0% { opacity: 1; } 12% { opacity: .25; } 20% { opacity: .95; } 42% { opacity: .9; } 50% { opacity: .15; } 60% { opacity: .6; } 100% { opacity: 0; } }
+.op-dust { position: absolute; inset: 0; max-width: 480px; margin: 0 auto; overflow: hidden; z-index: 5; pointer-events: none; opacity: .4; }
+.op-dust img { position: absolute; left: -10%; top: 6%; width: 120%; height: 55%; object-fit: cover; animation: op-drift 14s ease-in-out infinite alternate; }
+@keyframes op-drift { to { transform: translate3d(5%, -6%, 0); } }
+.v2[data-hidden] .op-dust img { animation-play-state: paused; }
+.op-says {
+  display: block; width: max-content; max-width: min(24vw, 114px); padding: 6px 7px; border-radius: 13px; color: #24160b; background: #fff1d3;
+  font: 600 clamp(12px, 3.4vw, 14px)/1.15 var(--font-body); text-align: center; white-space: normal; text-wrap: balance;
+  box-shadow: 0 0 0 1.5px #b98a45, 0 4px 10px #0009; animation: op-pop 260ms cubic-bezier(.22,1.4,.36,1) backwards;
+}
+.op-says.guilty { background: #a92b30; color: #fff1d3; box-shadow: 0 0 0 1.5px #ffb39e, 0 4px 10px #0009; }
+@keyframes op-pop { from { opacity: 0; transform: translateY(8px) scale(.7); } }
+.v2-stage:has(> .op-felt) { z-index: 6; pointer-events: none; }
+.op-felt { position: relative; display: grid; place-items: center; }
+.op-felt .v2-stamp { position: absolute; font-size: clamp(24px, 8vw, 34px); white-space: nowrap; z-index: 2; }
+.op-felt.closed .op-face > * { opacity: .16; }
+.op-word:not(.up) { opacity: .5; }
+.op-word { position: relative; width: clamp(150px, 46vw, 200px); aspect-ratio: 2 / 1; perspective: 700px; transition: opacity 600ms ease; }
+.op-word > span { position: absolute; inset: 0; backface-visibility: hidden; transition: transform 640ms 250ms cubic-bezier(.22,1,.36,1); }
+.op-back img { position: absolute; left: 50%; top: 50%; height: 170%; width: auto; transform: translate(-50%, -50%) rotate(90deg); }
+.op-face {
+  display: grid; place-content: center; text-align: center; transform: rotateY(180deg); border-radius: 12px;
+  color: #24160b; background: linear-gradient(125deg, #f8eac7, #e0bc88); box-shadow: inset 0 0 0 3px #754e2b55, 0 8px 16px #000a;
+}
+.op-face small { font: 13px/1 var(--font-type); color: #6b4522; }
+.op-face b { font: 400 clamp(30px, 9.5vw, 42px)/1.1 var(--font-press); text-transform: uppercase; letter-spacing: .02em; }
+.op-word.up .op-back { transform: rotateY(-180deg); }
+.op-word.up .op-face { transform: rotateY(0) rotate(-2deg); }
+.v2-home .op-line {
+  align-self: center; margin: 0 0 4px; padding: 7px 14px; border-radius: 16px; color: #ffefd4; background: #120d08d9;
+  font: 600 15px/1.25 var(--font-body); text-wrap: balance; text-shadow: none; animation: op-pop 300ms ease-out backwards;
+}
+.v2-home .op-line.ask { color: #1d1712; background: linear-gradient(#ffe9ad, #d4a24a); }
+.op-lineup { display: flex; justify-content: center; height: clamp(130px, 27dvh, 230px); margin: 0 auto -6px; }
+.op-lineup img { height: 100%; width: auto; margin: 0 -13px; animation: op-step 900ms ease-out backwards; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); }
+.op-lineup img:nth-child(2) { position: relative; z-index: 1; animation-delay: 250ms; }
+.op-lineup img:nth-child(3) { animation-delay: 500ms; }
+@keyframes op-step { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+.web-join-heading .op-hook { margin: 8px 0 0; color: #ffd98f; font: 17px/1.3 var(--font-type); }
+/* Short phones: the title moves up beside Help, so the clues stay clear of it. */
+@media (max-height: 780px) {
+  .v2-home-help { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 0; }
+  .v2-home h1 { font-size: min(15vw, 54px); }
+  .v2-home h1 + p { display: none; }
+}
+@media (max-height: 600px) { .op-lineup { height: 104px; margin-top: -10px; } .op-word { width: 104px; } .op-face b { font-size: 22px; } .op-face small { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) {
+  .v2-home h1 span, .op-says, .op-line, .op-dust img, .op-lineup img, .op-dark.word::after { animation: none !important; }
+  .op-dark i, .op-word > span { transition: none; }
+}
+
+/* The room stays up behind every change of screen, so a phase never opens on nothing. */
+@media (max-width: 480px) {
+  /* Not while scanning: the camera shows through the page. */
+  .illustrated-shell:not(.is-scanning) { background: #141916 url(/art/v2/room-back.webp) 50% 0 / cover no-repeat; }
 }

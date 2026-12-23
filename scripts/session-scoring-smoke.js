@@ -111,7 +111,13 @@ async function sessionScoringSmoke(page) {
     await room.or(next).first().waitFor();
     if (await room.count()) await room.click();
     await next.click();
+    // Continue is a request of its own; read the phase only once it lands.
     let v = await state();
+    for (let i = 0; i < 50 && v.phase === "results"; i++) {
+      await page.waitForTimeout(200);
+      v = await state();
+    }
+    assert(v.phase !== "results", "Continue never left the results");
     while (v.phase === "punishment")
       v = await act(host, "skip", v.punishment.turn);
     await waitPhase(page, v.phase);

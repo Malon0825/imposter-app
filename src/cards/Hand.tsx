@@ -2,6 +2,7 @@
 // role's guidance, choosing a player or role, the confirm step that shows
 // exactly what the room will see, and the CLASSIFIED file for private reads.
 import { useState, type ReactNode } from "react";
+import { Icon } from "../icons";
 import { MotionSheet } from "../motion-ui";
 import { play as playSound } from "../sound";
 import { Stamp, Type } from "../theme";
@@ -206,7 +207,7 @@ export function HandSheet({
           <CardBack size="chip" tier={info.id === "bluff-card" ? undefined : info.tier} />
         </div>
         {sideEffect(info, step, who) && <p className="pc-side">{sideEffect(info, step, who)}</p>}
-        <Type>Only you get</Type>
+        <Type>What it does</Type>
         <p className="pc-only">{ability(info)}</p>
         <div className="actions">
           <button
@@ -238,7 +239,7 @@ export function HandSheet({
   return (
     <MotionSheet labelledBy="pc-hand-title" busy={busy} onDismiss={onClose} className="pc-hand-sheet case-sheet">
       <button className="sheet-close icon-button" aria-label="Close your cards" onClick={onClose}>
-        ×
+        <Icon name="x" />
       </button>
       <h2 id="pc-hand-title" className="sr-only">
         {title}

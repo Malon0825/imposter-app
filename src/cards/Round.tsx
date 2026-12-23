@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence } from "motion/react";
+import { Icon } from "../icons";
 import { MotionSheet } from "../motion-ui";
 import { Stamp, Type } from "../theme";
 import type { CastRole, View } from "../types";
@@ -45,6 +46,12 @@ export function PlaysStrip({ view, who }: { view: View; who: Who }) {
 }
 
 const STAMP_WORD = { blocked: "Blocked", sustained: "Sustained", overruled: "Overruled", vetoed: "Vetoed", pierced: "Pierced" } as const;
+
+/** How many public card notes are on the table this round. */
+export const noteCount = (view: View) => {
+  const c = view.cards;
+  return c?.active ? c.stamps.length + c.tips.length + c.claims.length + c.on_record.length + c.spotlight.length + c.owed.length : 0;
+};
 
 export function PublicNotes({ view, who }: { view: View; who: Who }) {
   const c = view.cards;
@@ -182,7 +189,7 @@ export function BallotCardSlot({
         {peek && card(peek) && (
           <MotionSheet key="ballot-card" labelledBy="pc-ballot-card-title" onDismiss={() => setPeek(null)} className="pc-hand-sheet case-sheet">
             <button className="sheet-close icon-button" aria-label="Close the card" onClick={() => setPeek(null)}>
-              ×
+              <Icon name="x" />
             </button>
             <h2 id="pc-ballot-card-title" className="sr-only">{card(peek)!.name}</h2>
             <CardDetailBody info={card(peek)!} role={view.private_role?.role ?? null} playable />

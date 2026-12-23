@@ -1,25 +1,25 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Art, GameButton, V2Root, Actions, RingButton, Plaque, Drawer } from "./hud";
 import { Table } from "./Table";
+import { Mystery } from "./Mystery";
 import { LOOKS } from "./looks";
 import type { View } from "../types";
 import { Portrait } from "./RoundEnd";
-import { StandingTags } from "../cards/Results";
 
 export function Home({host,join,help}: {host:()=>void;join:()=>void;help:()=>void}) {
   return <V2Root className="v2-app">
-    <Table players={["beret","brooch","monocle"].map(look=>({id:look,name:"",look}))}
-      stage={<div className="v2-home-deck">{[1,2,3].map(n=><Art key={n} name="card-back-sm"/>)}</div>}>
+    <Mystery>{line => (
       <div className="v2-hud v2-home">
         <div className="v2-home-help"><RingButton label="How to play" icon="help" onClick={help}/></div>
-        <h1>IMPOSTER</h1>
+        <h1 aria-label="IMPOSTER">{[..."IMPOSTER"].map((c,i)=><span key={i} aria-hidden="true" style={{"--n":i} as CSSProperties}>{c}</span>)}</h1>
         <p>Find the one who doesn’t know the word.</p>
         <Actions>
+          {line}
           <GameButton onClick={host}>Host party</GameButton>
           <GameButton variant="secondary" onClick={join}>Join party</GameButton>
         </Actions>
       </div>
-    </Table>
+    )}</Mystery>
   </V2Root>;
 }
 
@@ -35,6 +35,7 @@ export function LookPicker({ selected, choose, view }: {selected: string; choose
         </button>;
       })}
     </div>
+    {view && <p className="look-name">{selected ? <>Your look: <b>{selected}</b></> : "Pick a free look."}</p>}
     {!view && <p>{selected ? "If it’s taken, choose again at the table." : "Pick a look or let us choose one."}</p>}
   </div>;
 }
@@ -64,13 +65,14 @@ export function Finale({view,story,restart,leave,logs,busy}: {
         {!!view.cards?.story?.plays.length && <GameButton onClick={story}>Story of the night</GameButton>}
         {complete && view.is_host && <GameButton disabled={busy} onClick={restart}>Start next session</GameButton>}
         <GameButton variant="secondary" disabled={busy} onClick={leave}>{!complete?"Back to home":view.is_host?"End party":"Leave party"}</GameButton>
-        {complete && <p>Next session starts at 0. Players stay connected.</p>}
-        {logs}
+        {complete && <p>{view.is_host ? "Next session starts at 0. Players stay connected." :
+          `Waiting for ${view.players.find(p=>p.id===view.host_id)?.name ?? "the host"} to start the next session.`}</p>}
+        {view.is_host && logs}
       </Actions>
     </div>
     <Drawer title="Final standings" open={scores} onClose={()=>setScores(false)}>
       <ol className="v2-standings standings">{sorted.map(p=><li key={p.id}>
-        <Portrait player={p}/><span>{p.name}{p.left?" · Left":""}<StandingTags cards={view.cards} id={p.id}/></span><b>{p.points}</b>
+        <Portrait player={p}/><span>{p.name}{p.left?" · Left":""}</span><b>{p.points}</b>
       </li>)}</ol>
     </Drawer>
   </V2Root>;

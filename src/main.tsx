@@ -8,7 +8,7 @@ import { MotionConfig } from "motion/react";
 import "./style.css";
 import "./motion.css";
 import { setSound } from "./sound";
-import { native, webGuest } from "./api";
+import { native, openShortLink, webGuest } from "./api";
 import { startDiagnostics } from "./diagnostics";
 
 startDiagnostics(native ? "installed" : webGuest ? "browser" : "preview");
@@ -18,10 +18,19 @@ if (import.meta.env.DEV)
   window.addEventListener("message", (e) => {
     if (typeof e.data?.playtestSound === "boolean") setSound(e.data.playtestSound);
   });
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const render = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <MotionConfig reducedMotion="user">
       <App />
     </MotionConfig>
   </React.StrictMode>,
 );
+// If the short link fails, the join screen explains what to do next.
+const waiting = setTimeout(() => {
+  document.getElementById("root")!.innerHTML =
+    '<p style="margin:40vh 24px 0;text-align:center;color:#f4f1e8;font:600 18px sans-serif">Finding your party…</p>';
+}, 700);
+void openShortLink().catch(() => {}).then(() => {
+  clearTimeout(waiting);
+  render();
+});

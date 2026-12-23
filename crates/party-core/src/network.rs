@@ -20,7 +20,7 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 mod web;
-pub use web::{load_web_assets, SharedInvitation, WebAsset, WebAssets};
+pub use web::{load_web_assets, SharedInvitation, ShortInvitation, WebAsset, WebAssets};
 
 type ApiError = (StatusCode, Json<Value>);
 fn err(s: impl ToString) -> ApiError {
@@ -153,6 +153,7 @@ impl HostNetwork {
         mut invitation: Invitation,
         browser_admission: Option<String>,
         identity: &rcgen::CertifiedKey,
+        (native_port, browser_port): (u16, u16),
     ) -> GameResult<(Self, Listeners)> {
         let key = rcgen::KeyPair::generate().map_err(|e| e.to_string())?;
         let cert = rcgen::CertificateParams::new(vec![ip.to_string(), "localhost".into()])
@@ -164,13 +165,13 @@ impl HostNetwork {
             .with_single_cert(vec![cert.der().clone()], key.into())
             .map_err(|e| e.to_string())?;
         tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-        let native = std::net::TcpListener::bind((ip, 0))
+        let native = std::net::TcpListener::bind((ip, native_port))
             .map_err(|e| format!("Cannot host on this network: {e}"))?;
         native.set_nonblocking(true).map_err(|e| e.to_string())?;
         let port = native.local_addr().map_err(|e| e.to_string())?.port();
         invitation.endpoint = format!("https://{ip}:{port}/");
         let (browser, browser_listener) = if let Some(admission) = browser_admission {
-            let listener = std::net::TcpListener::bind((ip, 0))
+            let listener = std::net::TcpListener::bind((ip, browser_port))
                 .map_err(|e| format!("Cannot start browser joining: {e}"))?;
             listener.set_nonblocking(true).map_err(|e| e.to_string())?;
             let port = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -200,6 +201,20 @@ impl HostNetwork {
                 browser: browser_listener,
             },
         ))
+    }
+
+    /// The native and browser ports (0 without browser play).
+    fn ports(&self) -> (u16, u16) {
+        let port = |endpoint: &str| {
+            url::Url::parse(endpoint)
+                .ok()
+                .and_then(|url| url.port())
+                .unwrap_or(0)
+        };
+        (
+            port(&self.invitation.endpoint),
+            self.browser.as_ref().map_or(0, |b| port(&b.endpoint)),
+        )
     }
 
     fn encode(&self) -> String {
@@ -235,10 +250,47 @@ impl HostNetwork {
     }
 }
 
-impl Drop for HostNetwork {
-    fn drop(&mut self) {
+impl HostNetwork {
+    fn close(&self) {
         self.shutdown.shutdown();
         self.web_shutdown.notify_one();
+    }
+}
+
+impl Drop for HostNetwork {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+/// Android closes every socket on an address when Wi-Fi drops, the party's
+/// listeners included, and doesn't tell the app. If the phone gets the same
+/// address back, nothing looks changed but no guest can connect. So the host
+/// knocks on its own door, and reopens the same ports when nobody answers:
+/// guests keep their link and reconnect by themselves.
+async fn keep_listening(host: std::sync::Weak<Host>) {
+    let mut every = tokio::time::interval(Duration::from_secs(2));
+    every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        every.tick().await;
+        let Some(host) = host.upgrade() else { break };
+        let (ip, ports) = {
+            let network = host.network.read().unwrap();
+            (network.ip, network.ports())
+        };
+        let mut closed = false;
+        for port in [ports.0, ports.1] {
+            let knock = tokio::net::TcpStream::connect((ip, port));
+            // A slow answer is a busy phone, not a closed door.
+            closed |= port != 0
+                && matches!(
+                    tokio::time::timeout(Duration::from_secs(4), knock).await,
+                    Ok(Err(_))
+                );
+        }
+        if closed {
+            host.reopen(ip, ports);
+        }
     }
 }
 
@@ -256,6 +308,31 @@ const UPDATE_GUEST: &str =
     "Update Imposter to join this party, or open the invitation in your browser.";
 
 impl Host {
+    /// Listen again on the party's own address and ports. While Wi-Fi is still
+    /// down the address is missing and this fails; the next knock retries.
+    fn reopen(self: &Arc<Self>, ip: Ipv4Addr, ports: (u16, u16)) {
+        let mut network = self.network.write().unwrap();
+        if network.ip != ip || network.ports() != ports {
+            return; // The address changed meanwhile and has new listeners.
+        }
+        let admission = network.browser.as_ref().map(|b| b.admission.clone());
+        match HostNetwork::prepare(
+            ip,
+            network.invitation.clone(),
+            admission,
+            &self.identity,
+            ports,
+        ) {
+            Ok((replacement, listeners)) => {
+                replacement.serve(self, listeners);
+                *network = replacement;
+                drop(network);
+                self.diagnostic("host_reopened", json!({}));
+            }
+            // Let go of a port that is half open, so the next try gets both.
+            Err(_) => network.close(),
+        }
+    }
     fn diagnostic(&self, event: &str, data: Value) {
         let mut log = self.diagnostics.lock().unwrap();
         if log.len() == 180 {
@@ -507,6 +584,7 @@ impl Session {
             },
             assets.as_ref().map(|_| Uuid::new_v4().to_string()),
             &identity,
+            (0, 0),
         )?;
         let invitation = network.invitation.clone();
         let token = game.players[0].token.clone();
@@ -523,6 +601,7 @@ impl Session {
         });
         host.network.read().unwrap().serve(&host, listeners);
         host.diagnostic("host_started", json!({"browser_enabled":host.web.is_some()}));
+        tokio::spawn(keep_listening(Arc::downgrade(&host)));
         let weak = Arc::downgrade(&host);
         tokio::spawn(async move {
             let mut stages = tokio::time::interval(Duration::from_millis(100));
@@ -683,7 +762,7 @@ impl Session {
                 .as_ref()
                 .map(|browser| browser.admission.clone());
             let (replacement, listeners) =
-                HostNetwork::prepare(ip, network.invitation.clone(), admission, &host.identity)?;
+                HostNetwork::prepare(ip, network.invitation.clone(), admission, &host.identity, (0, 0))?;
             replacement.serve(host, listeners);
             *network = replacement;
             host.diagnostic("host_address_changed", json!({}));
@@ -724,6 +803,7 @@ impl Session {
                 host.game.lock().await.view(&self.player_id)
             };
             view["host_invitation"] = json!(self.invitation());
+            view["host_qr"] = json!(self.qr_link());
             Ok(view)
         } else {
             response(
@@ -759,6 +839,23 @@ impl Session {
             )
             .await
         }
+    }
+    /// Turns a scanned QR into the full invitation; other text is unchanged.
+    pub async fn resolve(text: &str) -> GameResult<String> {
+        match ShortInvitation::parse(text) {
+            Some(short) => short.resolve().await,
+            None => Ok(text.trim().into()),
+        }
+    }
+    /// The text for the host's QR: the short link when browsers can join.
+    fn qr_link(&self) -> String {
+        self.host
+            .as_ref()
+            .and_then(|host| {
+                let network = host.network.read().unwrap();
+                ShortInvitation::link(&network.invitation, network.browser.as_ref()?)
+            })
+            .unwrap_or_else(|| self.invitation())
     }
     pub fn invitation(&self) -> String {
         if let Some(host) = &self.host {

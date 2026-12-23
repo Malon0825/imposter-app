@@ -1,4 +1,3 @@
-import { isLook } from "./v2/looks";
 import {
   useCallback,
   useEffect,
@@ -30,8 +29,11 @@ import {
   recordDiagnostic,
   type HostLog,
 } from "./diagnostics";
-import { parseInvitation, androidAppLink } from "./invitation";
+import { parseInvitation, isShortInvitation, androidAppLink } from "./invitation";
 import { preferences, requestId } from "./storage";
+import { preload, preloadGroup, preloadLooks } from "./v2/art";
+import { isLook } from "./v2/looks";
+import { Suspects } from "./v2/Mystery";
 import type {
   Credentials,
   DeviceStatus,
@@ -43,9 +45,8 @@ import type {
   View,
 } from "./types";
 import { Icon } from "./icons";
-import { ROUND_RULES, RandomRulesSwitch, RuleArt, RuleIndicator } from "./round-rules";
-import { RoleClue, RoleMeaning } from "./role-meaning";
-import { baitDecoy, CAST, castCopy, RoleBadge, RoleIntel } from "./full-cast";
+import { ROUND_RULES, RandomRulesSwitch, RuleArt } from "./round-rules";
+import { baitDecoy } from "./full-cast";
 import {
   MOTION,
   useDelayedBusy,
@@ -297,7 +298,8 @@ export default function App() {
   const [showQr, setShowQr] = useState(false);
   const hostInvitation =
     view?.host_invitation || (credentials?.is_host ? credentials.invitation : "");
-  const qr = qrImage?.invitation === hostInvitation ? qrImage.url : "";
+  const hostQr = view?.host_qr || hostInvitation;
+  const qr = qrImage?.invitation === hostQr ? qrImage.url : "";
   const [showRoundSettings, setShowRoundSettings] = useState(false);
   const [skipRule, setSkipRule] = useState<boolean | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -609,7 +611,9 @@ export default function App() {
     try {
       const parsed = parseInvitation(incoming);
       if (current.current?.id === parsed.native.party_id) {
-        if (disconnected && !current.current.is_host)
+        const mine = storedSession()?.credentials.invitation;
+        const moved = !!mine && parseInvitation(mine).native.endpoint !== parsed.native.endpoint;
+        if ((disconnected || moved) && !current.current.is_host)
           void execute(() => readInvitation(incoming));
         return;
       }
@@ -758,27 +762,69 @@ export default function App() {
     };
   }, [refreshDevice]);
   useEffect(() => {
-    if (!hostInvitation) return;
+    if (!hostQr) return;
     let alive = true;
-    QRCode.toDataURL(hostInvitation, {
+    QRCode.toDataURL(hostQr, {
       width: 700,
-      margin: 2,
+      // Scanners look for four clear squares around the code.
+      margin: 4,
       errorCorrectionLevel: "M",
       color: { dark: "#141916", light: "#F4F1E8" },
     }).then((url) => {
-      if (alive) setQrImage({ invitation: hostInvitation, url });
+      if (alive) setQrImage({ invitation: hostQr, url });
     });
     return () => {
       alive = false;
     };
-  }, [hostInvitation]);
+  }, [hostQr]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2500);
     return () => clearTimeout(t);
   }, [notice]);
+  // Fetch the next screens' art early, so a phase never opens half drawn. The
+  // installed app reads it from the phone; browser guests only get the room.
+  const wantsTable = !!view || (!!page && page !== "home" && page !== "help");
   useEffect(() => {
-    const handler = () => {
+    if (wantsTable) preload(["room-back", "room-back-blur", "room-table", "hands-first-person"]);
+    if (!native) return;
+    if (view?.phase === "lobby" || view?.phase === "topic_voting") preloadGroup("roles");
+    if (view?.phase === "discussion") {
+      preloadGroup("results");
+      preloadLooks(view.players.map((p) => p.look).filter(isLook), ["caught", "cheer"]);
+    }
+  }, [wantsTable, view?.phase]);
+  // The reconnect picture is wanted exactly when the network is gone, and the
+  // browser may have dropped its copy: keep one in memory while playing.
+  const [reconnectArt, setReconnectArt] = useState(webGuest ? "" : "/art/v2/moustache-seat.webp");
+  useEffect(() => {
+    if (!webGuest || !sessionId || reconnectArt) return;
+    let alive = true;
+    void fetch("/art/v2/moustache-seat.webp")
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => { if (alive && b) setReconnectArt(URL.createObjectURL(b)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [sessionId, reconnectArt]);
+  // A browser guest's Back button works like the app's: one spare history
+  // entry catches it, so Back closes a sheet or asks before leaving.
+  const [backTick, setBackTick] = useState(0);
+  /** The player chose to keep a sideways phone (rotation lock, a stand). */
+  const [sideways, setSideways] = useState(false);
+  const backGuard = useRef(false);
+  const guardBack = webGuest && (!!view || (!!page && page !== "web_join" && page !== "home"));
+  useEffect(() => {
+    if (!guardBack || backGuard.current) return;
+    history.pushState({ imposter: "back" }, "", location.href);
+    backGuard.current = true;
+  }, [guardBack, backTick]);
+  useEffect(() => {
+    const handler = (event?: Event) => {
+      if (event?.type === "popstate") {
+        backGuard.current = false;
+        setBackTick((n) => n + 1);
+        if (!guardBack) return;
+      }
       if (busy) return;
       if (confirm) {
         setConfirm(null);
@@ -818,7 +864,8 @@ export default function App() {
           scan: view ? null : "home",
           invitation: "scan",
           wifi: "scan",
-          identity: "wifi",
+          identity: webGuest ? "web_join" : "wifi",
+          recover: "web_join",
           topics: null,
           secret: null,
         };
@@ -866,7 +913,7 @@ export default function App() {
             clueEditor
               ? ".clue-editor input"
               : showRoundSettings
-                ? ".round-settings [role=switch]"
+                ? ".round-settings .sheet-close"
                 : ".bottom-sheet button",
           )
           ?.focus(),
@@ -1145,7 +1192,10 @@ export default function App() {
       throw e;
     }
   };
-  const readInvitation = async (text: string) => {
+  const readInvitation = async (scanned: string) => {
+    const text = isShortInvitation(scanned)
+      ? (await api<{ invitation: string }>("resolve", { invitation: scanned.trim() })).invitation
+      : scanned;
     const parsed = parseInvitation(text);
     if (current.current && current.current.id !== parsed.native.party_id)
       throw Error("Scan an updated invitation for your current party.");
@@ -1182,7 +1232,7 @@ export default function App() {
       await cancel().catch(() => {});
     }
     setScanning(false);
-    document.body.classList.remove("camera-active");
+    document.documentElement.classList.remove("camera-active");
   };
   const scan = async () => {
     scanCancelled.current = false;
@@ -1198,7 +1248,7 @@ export default function App() {
           throw new Error(
             "Camera access is off. Enable it in app settings or paste an invitation.",
           );
-        document.body.classList.add("camera-active");
+        document.documentElement.classList.add("camera-active");
         const result = await scan({ windowed: true, formats: [Format.QRCode] });
         await readInvitation(result.content);
       } else {
@@ -1416,25 +1466,14 @@ export default function App() {
   };
   const kickoffToggle = <RandomRulesSwitch checked={!!view?.random_rules} disabled={busy} toggle={() => send("random_rules", !view?.random_rules)} />;
   const canSkipRound = !!view?.is_host && ["rule_reveal", "topic_voting", "topic_chosen", "roles", "discussion", "voting"].includes(view.phase);
-  const nonverbal =
-    view?.round_rule === "act_it" || view?.round_rule === "sound_only";
   const deckMessage =
     view?.deck_status?.reason === "recent"
       ? "The remaining words are too similar to recent clues."
       : view?.deck_status?.reason === "hints"
-        ? "The remaining words need more possible answers for their imposter hints."
+        ? "The remaining words need more possible answers for their Imposter hints."
         : view?.deck_status?.reason === "incompatible"
           ? "Enable a topic with enough words for this rule."
           : "The enabled topics have used all their fresh words.";
-  const invitationButton = view?.is_host ? (
-    <button
-      className="icon-button"
-      aria-label="Show invitation QR code"
-      onClick={() => setShowQr(true)}
-    >
-      <Icon name="qr" />
-    </button>
-  ) : undefined;
   const connectionStatus =
     !disconnected &&
     view?.phase !== "ended" &&
@@ -1468,7 +1507,7 @@ export default function App() {
         )}
         {connectionPaused && (
           <div className="connection-wait">
-            <span>Waiting to continue.</span>
+            <span>Waiting…</span>
             {view?.is_host && (
               <button
                 className="inline-link"
@@ -1485,7 +1524,7 @@ export default function App() {
   const reconnect = () => (
     <>
       <div className="center-stage reconnecting-content">
-        <img className="reconnect-art" alt="" src="/art/v2/kit-ring.webp"/>
+        {reconnectArt && <img className="reconnect-art" alt="" src={reconnectArt}/>}
         <h1>Hold that thought.</h1>
         <p>
           Reconnecting to{" "}
@@ -1603,7 +1642,7 @@ export default function App() {
             }
           />
           <div className="web-join-heading">
-            <Cards />
+            <Suspects />
             <h1>{details?.name || parsed?.native.party_name || "One room. One secret."}</h1>
             <p className="muted">
               {details
@@ -1612,6 +1651,7 @@ export default function App() {
                   ? "Your party link"
                   : "Your host has the invitation."}
             </p>
+            {details && <p className="op-hook">Someone at this table won’t know the word.</p>}
           </div>
           <div className="setting-row">
             <Icon name="wifi" />
@@ -1789,7 +1829,7 @@ export default function App() {
               [
                 [
                   "The game",
-                  "One imposter has a hint, not the word. Clue, argue, vote.",
+                  "One Imposter has a hint, not the word. Clue, argue, vote.",
                   [
                     "Join the same Wi-Fi and be in the same room.",
                     "Pick a look at the table. It has nothing to do with your role.",
@@ -2112,7 +2152,7 @@ export default function App() {
       return (
         <>
           <Header back={() => nav("scan")} />
-          <div className="v2-steps">1 Scan · <b>2 Wi-Fi</b> · 3 You</div>
+          <div className="v2-steps"><b>1 Scan</b> · 2 Wi-Fi · 3 You</div>
           <h1>Your invitation</h1>
           <p className="muted">
             Ask the host to copy their invitation and share it with you.
@@ -2395,7 +2435,7 @@ export default function App() {
       );
     if (!view) return null;
     if (disconnected) return reconnect();
-    if (!reviewingCard && V2_PHASES.has(view.phase)) {
+    if (V2_PHASES.has(view.phase)) {
       const ctx: V2Ctx = {
         view,
         players: activePlayers,
@@ -2410,6 +2450,9 @@ export default function App() {
         invite: () => setShowQr(true),
         paused: showPauseScreen,
         skipRound: askAbandon,
+        canSkipRound,
+        reviewing: reviewingCard,
+        endReview: () => { document.documentElement.setAttribute("data-private-concealed", ""); setRevealed(false); nav(null, -1); },
         closeSecret: () => setRevealed(false),
         recheck: () => { reviewRound.current = view.round_id; setRevealed(false); nav("secret"); },
         openHelp: help,
@@ -2435,7 +2478,7 @@ export default function App() {
             {view.phase === "lobby" && <PowerCardsSwitch view={view} send={send} busy={busy} />}
             {view.deck_status?.reason && <p className="muted center" role="status">{deckMessage}</p>}
             <Button kind="outline" onClick={openRoundSettings}>
-              {canSkipRound ? "Round controls" : "Rules and word deck"}
+              Rules and word deck
             </Button>
             {qr && (
               <Button kind="outline" onClick={() => setShowQr(true)}>
@@ -2500,109 +2543,6 @@ export default function App() {
       };
       return <V2Game ctx={ctx} />;
     }
-    if (reviewingCard)
-      return (
-        <>
-          <Header
-            notice={connectionStatus}
-            back={() => nav(null, -1)}
-            title={`Round ${view.round_id}${revealed ? ` · ${me?.name}` : ""}`}
-            right={invitationButton}
-          />
-          {nonverbal && view.round_rule && (
-            <RuleIndicator rule={view.round_rule} />
-          )}
-          <div className={`role-heading ${revealed ? "revealed" : ""}`}>
-            {revealed && view.private_role?.role ? (
-              <RoleBadge role={view.private_role.role} />
-            ) : revealed && view.private_role?.imposter && (
-              <span className="role-badge">IMPOSTER</span>
-            )}
-            <h1 className={`role-title ${revealed && view.private_role?.role ? "cast-title" : ""}`}>
-              {revealed
-                ? view.private_role?.role
-                  ? CAST[view.private_role.role].title
-                  : view.private_role?.imposter
-                    ? "You are the imposter"
-                    : "You are a civilian"
-                : "For your eyes only."}
-            </h1>
-          </div>
-          <motion.div
-            className={`role-flip ${view.private_role?.imposter ? "is-imposter" : ""}`}
-            // After the role screen the card still flips in, rather than appearing turned.
-            initial={view.private_role?.role ? { rotateY: 0 } : false}
-            animate={{ rotateY: revealed ? 180 : 0 }}
-            transition={{
-              duration: reduced ? 0 : MOTION.roleReveal,
-              ease: MOTION.easeOut,
-            }}
-          >
-            <div className="role-front">
-              <CardBacks count={1} />
-              <Stamp className="role-front-stamp">Top secret</Stamp>
-            </div>
-            <div className="role-back" aria-hidden={!revealed}>
-              {revealed && view.private_role && (
-                <Stamp className="role-back-stamp">
-                  {view.private_role.imposter ? "Forged" : "Eyes only"}
-                </Stamp>
-              )}
-              {revealed && view.private_role && (
-                !view.private_role.imposter && view.private_role.definition ? (
-                  <RoleMeaning
-                    key={view.round_id}
-                    word={view.private_role.clue}
-                    definition={view.private_role.definition}
-                    label={view.private_role.role === "decoy" && !baitDecoy(activePlayers.length) ? "Your decoy word" : undefined}
-                  />
-                ) : (
-                  <RoleClue
-                    clue={view.private_role.clue}
-                    imposter={view.private_role.imposter}
-                  />
-                )
-              )}
-            </div>
-          </motion.div>
-          {revealed && view.private_role?.role && (
-            <RoleIntel
-              role={view.private_role.role}
-              name={playerName}
-              players={activePlayers.length}
-              imposterId={view.private_role.imposter_id ?? undefined}
-              clearedId={view.private_role.cleared_id ?? undefined}
-            />
-          )}
-          <p className="muted center role-reminder">
-            {revealed && view.private_role?.role
-              ? castCopy(view.private_role.role, activePlayers.length).reminder
-              : revealed
-              ? view.private_role?.imposter
-                ? "Blend in. Keep them guessing."
-                : "Give a clue. Don’t say the word."
-              : "Keep your screen private."}
-          </p>
-          {footer(
-            <Button
-              disabled={busy}
-              onClick={() => {
-                if (!revealed) {
-                  if (!document.hidden) {
-                    document.documentElement.removeAttribute(
-                      "data-private-concealed",
-                    );
-                    revealRound.current = view.round_id;
-                    setRevealed(true);
-                  }
-                } else nav(null, -1);
-              }}
-            >
-              {revealed ? "Hide & return" : "Reveal my role"}
-            </Button>,
-          )}
-        </>
-      );
     if (view.phase === "session_complete" || view.phase === "ended")
       return <Finale view={view} story={() => nav("story")} busy={busy} logs={exportLogsButton()}
         restart={() => send("new_session")} leave={view.phase === "ended" ? () => void execute(close) : askLeave}/>;
@@ -2653,6 +2593,16 @@ export default function App() {
         </ScreenTransition>
       </AnimatePresence>
       )}
+      {view && !sideways && (
+        <div className="turn-phone" role="note">
+          <img alt="" src="/art/v2/card-back-sm.webp" />
+          <div>
+            <strong>Turn your phone upright</strong>
+            <p>The table is made for a tall screen.</p>
+            <Button kind="outline" onClick={() => setSideways(true)}>Play sideways</Button>
+          </div>
+        </div>
+      )}
       {view?.cards?.active && !page && <Announcements view={view} who={who} />}
       <AnimatePresence>
         {error && (
@@ -2702,7 +2652,7 @@ export default function App() {
           <MotionSheet
             key="round-settings"
             labelledBy="round-settings-title"
-            className="round-settings"
+            className="round-settings v2-walnut"
             busy={busy}
             onDismiss={() => setShowRoundSettings(false)}
           >
@@ -2715,16 +2665,8 @@ export default function App() {
               <Icon name="x" />
             </button>
             <h2 id="round-settings-title">{canSkipRound ? "Round settings" : "Session settings"}</h2>
-            {canSkipRound && (
-              <div className="round-menu-actions">
-                {view.phase === "discussion" && !view.paused && (
-                  <Button kind="text" disabled={busy} onClick={() => execute(async () => { await act("pause"); setShowRoundSettings(false); })}>Pause round</Button>
-                )}
-                <Button kind="outline" className="skip-round-menu" disabled={busy} onClick={askAbandon}>Skip round</Button>
-                <p className="muted compact">Start a fresh round. Everyone keeps their points.</p>
-              </div>
-            )}
-            <div className="round-settings-toggle">
+            {/* In the lobby both switches are already in Session settings. */}
+            {view.phase !== "lobby" && <div className="round-settings-toggle">
               <strong>Random round rules</strong>
               <span className="muted" aria-hidden="true">
                 {view.random_rules ? "On" : "Off"}
@@ -2737,13 +2679,13 @@ export default function App() {
                 disabled={busy}
                 onClick={() => send("random_rules", !view.random_rules)}
               />
-            </div>
+            </div>}
             <p className="muted">
               {view.random_rules
                 ? "A surprise rule before every topic vote."
                 : "Upcoming rounds use Classic."}
             </p>
-            <PowerCardsSwitch view={view} send={send} busy={busy} />
+            {view.phase !== "lobby" && <PowerCardsSwitch view={view} send={send} busy={busy} />}
             {view.round_rule && view.rule_change_pending ? (
               <>
                 <div className="round-settings-current">
@@ -2982,6 +2924,7 @@ export default function App() {
         {reconnectRequest && (
           <MotionSheet
             key="recovery-approval"
+            className="v2-walnut"
             labelledBy="recovery-title"
             busy={busy}
             onDismiss={() => {
@@ -3013,7 +2956,7 @@ export default function App() {
           <MotionSheet
             key="invitation"
             labelledBy="invitation-title"
-            className="qr-sheet"
+            className="qr-sheet v2-walnut"
             busy={busy}
             onDismiss={() => setShowQr(false)}
           >
@@ -3083,6 +3026,7 @@ export default function App() {
         {confirm && (
           <MotionSheet
             key="confirmation"
+            className="v2-walnut"
             labelledBy="confirm-title"
             busy={busy}
             onDismiss={() => setConfirm(null)}

@@ -1,5 +1,8 @@
 param([switch]$Release, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
+# The app fetches its own art list; without 'self' installed phones draw an empty table.
+$policy = (Get-Content -Raw (Join-Path $PSScriptRoot '../src-tauri/tauri.conf.json') | ConvertFrom-Json).app.security.csp
+if ("$policy" -notmatch "connect-src 'self'") { throw "tauri.conf.json: the content policy must allow connect-src 'self'." }
 if ($Release -and $Preview) { throw 'Choose either a release or preview build.' }
 . "$PSScriptRoot/env.ps1"
 $imposterRoot = Split-Path -Parent $PSScriptRoot

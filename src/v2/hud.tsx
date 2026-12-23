@@ -8,8 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import "@fontsource/fredoka/600.css";
-import "@fontsource/fredoka/700.css";
+// Latin only: the full files also carry Hebrew, which Vite inlines as data:
+// fonts that the host's font-src refuses.
+import "@fontsource/fredoka/latin-600.css";
+import "@fontsource/fredoka/latin-700.css";
+import "@fontsource/fredoka/latin-ext-600.css";
+import "@fontsource/fredoka/latin-ext-700.css";
 import "./v2.css";
 import "./results.css";
 import { MOTION, usePageVisible } from "../motion";
@@ -400,7 +404,7 @@ export function Drawer({
       {open && (
         <div className="v2-overlay" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
           <Backdrop onClose={onClose} />
-          <motion.aside
+          <div className="v2-drawer-lane"><motion.aside
             className={`v2-drawer ${side}`}
             initial={reduced ? false : { x: away }}
             animate={{ x: 0 }}
@@ -410,7 +414,7 @@ export function Drawer({
             <PanelHead title={title} onClose={onClose} />
             <div className="v2-panel-body">{children}</div>
             {footer}
-          </motion.aside>
+          </motion.aside></div>
         </div>
       )}
     </AnimatePresence>

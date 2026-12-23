@@ -43,7 +43,8 @@ async function cardsCapture(hostPage) {
         if (!r.width || !r.height) continue;
         const cs = getComputedStyle(el);
         if (cs.visibility === "hidden" || cs.opacity === "0" || cs.display === "none") continue;
-        if ((r.right > W + 2 || r.left < -2) && !scroller(el)) {
+        // The one-line card notes clip on purpose; "See all" opens them in full.
+        if ((r.right > W + 2 || r.left < -2) && !scroller(el) && !el.closest(".v2-cardline")) {
           const name = el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : "");
           out.push(`${name} at ${Math.round(r.left)}..${Math.round(r.right)} "${(el.textContent || "").trim().slice(0, 30)}"`);
         }

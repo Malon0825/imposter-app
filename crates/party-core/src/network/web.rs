@@ -105,10 +105,92 @@ impl SharedInvitation {
     }
 }
 
+/// What the QR holds. The full invitation makes a QR of 117 squares a side,
+/// which older cameras struggle with; this link needs 41 or fewer. The host
+/// hands over the full invitation, and the certificate fingerprint lets an
+/// installed guest check that nobody on the Wi-Fi swapped it.
+pub struct ShortInvitation {
+    endpoint: String,
+    admission: Uuid,
+    fingerprint: String,
+}
+fn fingerprint(certificate: &str) -> GameResult<String> {
+    let der = B64
+        .decode(certificate)
+        .map_err(|_| "Invalid host certificate.")?;
+    let hash = ring::digest::digest(&ring::digest::SHA256, &der);
+    Ok(B64.encode(&hash.as_ref()[..16]))
+}
+impl ShortInvitation {
+    pub(super) fn link(native: &Invitation, browser: &BrowserInvitation) -> Option<String> {
+        let admission = Uuid::parse_str(&browser.admission).ok()?;
+        Some(format!(
+            "{}j#{}.{}",
+            browser.endpoint,
+            B64.encode(admission.as_bytes()),
+            fingerprint(&native.certificate).ok()?
+        ))
+    }
+    /// None when the text is some other kind of invitation.
+    pub fn parse(text: &str) -> Option<Self> {
+        let url = url::Url::parse(text.trim()).ok()?;
+        let ip: Ipv4Addr = url.host_str()?.parse().ok()?;
+        if url.scheme() != "http"
+            || !(ip.is_private() || ip.is_loopback())
+            || url.port().is_none()
+            || url.path() != "/j"
+            || url.query().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return None;
+        }
+        let (admission, fingerprint) = url.fragment()?.split_once('.')?;
+        Some(Self {
+            endpoint: format!("{}/", url.origin().ascii_serialization()),
+            admission: Uuid::from_slice(&B64.decode(admission).ok()?).ok()?,
+            fingerprint: fingerprint.into(),
+        })
+    }
+    pub async fn resolve(&self) -> GameResult<String> {
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(4))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let answer = client
+            .post(format!("{}guest/invite", self.endpoint))
+            .header("Origin", self.endpoint.trim_end_matches('/'))
+            .header("X-Imposter-Client", "web-v1")
+            .header("X-Imposter-Gameplay", GAMEPLAY_VERSION)
+            .json(&json!({"admission":self.admission.to_string()}))
+            .send()
+            .await;
+        if answer
+            .as_ref()
+            .is_ok_and(|r| r.status() == StatusCode::CONFLICT)
+        {
+            return Err(UPDATE_GUEST.into());
+        }
+        let value = response(answer).await?;
+        let text = value["invitation"]
+            .as_str()
+            .ok_or("The host sent an invalid response.")?;
+        let shared = SharedInvitation::parse(text)?;
+        if shared.browser.endpoint != self.endpoint
+            || fingerprint(&shared.native.certificate)? != self.fingerprint
+        {
+            return Err("This invitation doesn't match the host's QR. Scan it again.".into());
+        }
+        Ok(text.into())
+    }
+}
+
 pub(super) struct WebHost {
     assets: Arc<WebAssets>,
     sessions: Mutex<BrowserSessions>,
-    rates: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    rates: Mutex<HashMap<(IpAddr, bool), (Instant, u32)>>,
 }
 #[derive(Default)]
 struct BrowserSessions {
@@ -149,6 +231,7 @@ pub(super) fn serve(
 ) {
     let weak = Arc::downgrade(host);
     let router = Router::new()
+        .route("/guest/invite", post(full_invitation))
         .route("/guest/bootstrap", post(bootstrap))
         .route("/guest/join", post(browser_join))
         .route("/guest/resume", post(resume))
@@ -241,12 +324,18 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
         if rates.len() > 128 {
             rates.retain(|_, (time, _)| time.elapsed() < Duration::from_secs(5));
         }
-        let entry = rates.entry(peer.0.ip()).or_insert((Instant::now(), 0));
+        // Phones behind a Wi-Fi extender can share one address, and a full
+        // table draws many pictures at once: count those apart from game calls.
+        let game_call = request.method() == Method::POST;
+        let most = if game_call { 480 } else { 3000 };
+        let entry = rates
+            .entry((peer.0.ip(), game_call))
+            .or_insert((Instant::now(), 0));
         if entry.0.elapsed() >= Duration::from_secs(5) {
             *entry = (Instant::now(), 0);
         }
         entry.1 += 1;
-        if entry.1 > 240 {
+        if entry.1 > most {
             return error(
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limit",
@@ -255,6 +344,7 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
         }
     }
     let route = match request.uri().path() {
+        "/guest/invite" => Some("invite"),
         "/guest/bootstrap" => Some("bootstrap"),
         "/guest/join" => Some("join"),
         "/guest/resume" => Some("resume"),
@@ -263,6 +353,10 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
         "/guest/action" => Some("action"),
         _ => None,
     };
+    // Art and scripts never change while a party runs, so a phone keeps its
+    // copy instead of asking the host again on every screen.
+    let path = request.uri().path();
+    let fixed = path.ends_with(".webp") || path.starts_with("/assets/");
     drop(host);
     let started = Instant::now();
     let mut response = next.run(request).await;
@@ -277,8 +371,13 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
             }
         }
     }
+    let cache = if fixed && response.status().is_success() {
+        "private, max-age=14400"
+    } else {
+        "no-store"
+    };
     let headers = response.headers_mut();
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     headers.insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
@@ -299,6 +398,30 @@ fn valid_admission(host: &Host, party_id: &str, admission: &str) -> bool {
     network.invitation.party_id == party_id
         && network.browser.as_ref().unwrap().admission == admission
         && network.invitation.expires >= now()
+}
+#[derive(Deserialize)]
+struct ShortAdmission {
+    admission: String,
+}
+/// Swaps the QR's short link for the full invitation.
+async fn full_invitation(
+    State(state): State<HostState>,
+    Json(body): Json<ShortAdmission>,
+) -> Response {
+    let Ok(host) = upgrade(&state) else {
+        return error(StatusCode::GONE, "party_closed", "This party closed.");
+    };
+    let network = host.network.read().unwrap();
+    if network.browser.as_ref().unwrap().admission != body.admission
+        || network.invitation.expires < now()
+    {
+        return error(
+            StatusCode::UNAUTHORIZED,
+            "invitation_expired",
+            "This invitation expired. Scan the host's current QR.",
+        );
+    }
+    Json(json!({"invitation":network.encode()})).into_response()
 }
 async fn bootstrap(State(state): State<HostState>, Json(body): Json<Admission>) -> Response {
     let Ok(host) = upgrade(&state) else {
@@ -770,7 +893,7 @@ async fn static_asset(State(state): State<HostState>, request: Request) -> Respo
         return error(StatusCode::GONE, "party_closed", "This party closed.");
     };
     let path = request.uri().path();
-    let path = if ["/", "/join", "/play"].contains(&path) {
+    let path = if ["/", "/join", "/play", "/j"].contains(&path) {
         "/index.html"
     } else {
         path
@@ -881,6 +1004,89 @@ mod tests {
             .send()
             .await
             .unwrap()
+    }
+    #[tokio::test]
+    async fn short_qr_link_opens_the_full_invitation() {
+        let host = host().await;
+        let link = host.snapshot().await.unwrap()["host_qr"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        // Version 5 of a QR, at the medium repair level, holds 84 bytes.
+        assert!(link.len() <= 84, "{} bytes", link.len());
+        assert_eq!(Session::resolve(&link).await.unwrap(), host.invitation());
+        let guest = Session::join(&Session::resolve(&link).await.unwrap(), "Sam")
+            .await
+            .unwrap();
+        assert_eq!(
+            guest.snapshot().await.unwrap()["players"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        // Other invitations pass through untouched.
+        assert_eq!(
+            Session::resolve(&host.invitation()).await.unwrap(),
+            host.invitation()
+        );
+        // The browser opens the same page as the long link.
+        let page = reqwest::get(link.split('#').next().unwrap()).await.unwrap();
+        assert!(page.status().is_success());
+        // A swapped certificate or a guessed admission is refused.
+        let (start, print) = link.rsplit_once('.').unwrap();
+        let forged = format!("{start}.{}", B64.encode([7u8; 16]));
+        assert_ne!(forged, format!("{start}.{print}"));
+        assert!(Session::resolve(&forged)
+            .await
+            .unwrap_err()
+            .contains("doesn't match"));
+        let origin = start.split_once('#').unwrap().0;
+        let guessed = format!("{origin}#{}.{print}", B64.encode(Uuid::new_v4().as_bytes()));
+        assert!(Session::resolve(&guessed)
+            .await
+            .unwrap_err()
+            .contains("expired"));
+        // The new address keeps working after the router hands out another one.
+        host.refresh_host_address("127.0.0.2").unwrap();
+        let moved = host.snapshot().await.unwrap()["host_qr"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_ne!(moved, link);
+        assert_eq!(Session::resolve(&moved).await.unwrap(), host.invitation());
+    }
+    #[tokio::test]
+    async fn closed_listeners_reopen_on_the_same_link() {
+        let host = host().await;
+        let invitation = host.invitation();
+        let invite = SharedInvitation::parse(&invitation).unwrap();
+        let guest = Session::join(&invitation, "Sam").await.unwrap();
+        let page = format!("{}join", invite.browser.endpoint);
+        // What Android does to the listeners when Wi-Fi drops.
+        host.host.as_ref().unwrap().network.read().unwrap().close();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while reqwest::get(&page).await.is_ok() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the listeners never closed");
+        tokio::time::timeout(Duration::from_secs(25), async {
+            while reqwest::get(&page).await.is_err() || guest.snapshot().await.is_err() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .expect("guests could not come back on the link they had");
+        assert_eq!(host.invitation(), invitation);
+        let log = host.diagnostics().unwrap().to_string();
+        assert!(log.contains("host_reopened"));
+        // A healthy party is left alone.
+        let before = log.matches("host_reopened").count();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let after = host.diagnostics().unwrap().to_string();
+        assert_eq!(after.matches("host_reopened").count(), before);
     }
     #[tokio::test]
     async fn router_restart_restores_existing_party_at_the_new_address() {
@@ -1242,6 +1448,27 @@ mod tests {
             .unwrap();
         assert_eq!(page.status(), StatusCode::OK);
         assert_eq!(page.headers()["cache-control"], "no-store");
+        let script = client
+            .get(format!("{}assets/game.js", invite.browser.endpoint))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(script.headers()["cache-control"], "private, max-age=14400");
+        // A full table's pictures from one address never block its game calls.
+        for _ in 0..600 {
+            let picture = client
+                .get(format!("{}assets/game.js", invite.browser.endpoint))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(picture.status(), StatusCode::OK);
+        }
+        assert_eq!(
+            Session::resolve(host.snapshot().await.unwrap()["host_qr"].as_str().unwrap())
+                .await
+                .unwrap(),
+            host.invitation()
+        );
         assert!(page.headers().get("access-control-allow-origin").is_none());
         assert!(page.text().await.unwrap().contains("Offline party"));
         let native = Session::join(&host.invitation(), "Sam").await.unwrap();

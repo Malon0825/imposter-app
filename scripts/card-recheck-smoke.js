@@ -47,7 +47,7 @@ async function checkPrivateCardRecall(page) {
     await p.getByRole("button",{name:"How to play"}).click();
     await p.getByRole("button", { name: "Check my card", exact: true }).click();
     await p
-      .getByRole("heading", { name: "For your eyes only.", exact: true })
+      .getByRole("heading", { name: "For your eyes only", exact: true })
       .waitFor();
     assert(
       (await p.locator(".secret-word").count()) === 0,
@@ -222,9 +222,9 @@ async function checkPrivateCardRecall(page) {
       }
       await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
       assert(
-        (await p
-          .locator(".role-back")
-          .evaluate((el) => getComputedStyle(el).visibility)) === "hidden",
+        await p.evaluate(() =>
+          [...document.querySelectorAll(".v2-word, .v2-role-card, .v2-intel")].every((el) => getComputedStyle(el).visibility === "hidden"),
+        ),
         "Backgrounding left the clue visible",
       );
       await reveal(p);

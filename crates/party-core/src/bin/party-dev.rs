@@ -61,6 +61,7 @@ async fn call(
             let id = s.insert(session).await;
             json!({"session_id":id,"credentials":c,"view":view})
         }
+        "resolve" => json!({"invitation":Session::resolve(&b.invitation).await.map_err(err)?}),
         "inspect" => Session::inspect(&b.invitation).await.map_err(err)?,
         "join" | "resume" => {
             let session = if method == "join" {

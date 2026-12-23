@@ -166,6 +166,8 @@ export interface View {
   } | null;
   reconnect_requests?: { id: string; name: string; code: string }[];
   host_invitation?: string;
+  /** The short link the QR shows. */
+  host_qr?: string;
   id: string;
   name: string;
   wifi: string;

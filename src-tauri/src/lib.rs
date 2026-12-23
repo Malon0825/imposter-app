@@ -79,6 +79,14 @@ async fn game_create(
     Ok(json!({"session_id":id,"credentials":credentials,"view":view}))
 }
 #[tauri::command]
+async fn game_resolve(app: tauri::AppHandle, invitation: String) -> Result<Value, String> {
+    let s = platform(app, "prepareNetwork".into()).await?;
+    if !s["wifi"].as_bool().unwrap_or(false) {
+        return Err("Connect to the host's Wi-Fi first.".into());
+    }
+    Ok(json!({"invitation":Session::resolve(&invitation).await?}))
+}
+#[tauri::command]
 async fn game_inspect(app: tauri::AppHandle, invitation: String) -> Result<Value, String> {
     let s = platform(app, "prepareNetwork".into()).await?;
     if !s["wifi"].as_bool().unwrap_or(false) {
@@ -232,6 +240,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             native_action,
             game_create,
+            game_resolve,
             game_inspect,
             game_join,
             game_resume,

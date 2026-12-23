@@ -9,11 +9,13 @@ import { WantedPoster, StandingTags } from "../cards/Results";
 // hands them over in a V2Ctx; pieces with card or clue logic (the clue board,
 // ballot cards, Cold Feet, Your cards) are the existing components, restyled
 // to match the table.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { CastRole, Player, RoundOutcome, View } from "../types";
 import { CAST, baitDecoy } from "../full-cast";
 import { ROUND_RULES } from "../round-rules";
-import { BallotCardSlot, ballotCardReady, ColdFeet, PlaysStrip, PublicNotes, type BallotCard, type Who } from "../cards/Round";
+import { BallotCardSlot, ballotCardReady, ColdFeet, noteCount, PlaysStrip, PublicNotes, type BallotCard, type Who } from "../cards/Round";
+import { signed } from "../round-score";
 import { card } from "../cards/catalog";
 import {
   Actions,
@@ -77,9 +79,13 @@ export interface V2Ctx {
   kickoff: ReactNode;
   invite: () => void;
   recheck: () => void;
+  /** Check my card: the role screen is open again, over whatever phase it is. */
+  reviewing: boolean;
+  endReview: () => void;
   closeSecret: () => void;
   paused: boolean;
   skipRound: () => void;
+  canSkipRound: boolean;
   /** Disconnected players, as the current screens show them. */
   connection: ReactNode;
   confirmOpenVote: boolean;
@@ -118,6 +124,19 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   const { view } = ctx;
   const [help, setHelp] = useState(false);
   const [board,setBoard] = useState(false);
+  // The disconnect strip can wrap; the headline starts below its real height.
+  const strip = useRef<HTMLDivElement>(null);
+  const connected = !ctx.connection;
+  useLayoutEffect(() => {
+    const el = strip.current;
+    const root = el?.closest<HTMLElement>(".v2-app");
+    if (!el || !root) return;
+    const measure = () => root.style.setProperty("--strip", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [connected]);
   const [roster, setRoster] = useState(false);
   const [gear, setGear] = useState(false);
   const [standings, setStandings] = useState(view.phase === "rankings");
@@ -135,7 +154,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
   };
   const label: ReactNode = endLabels[view.phase] ? round + " · " + endLabels[view.phase] :
     view.phase === "lobby"
-      ? `${view.name} · ${ctx.players.length} of 12`
+      ? `${view.name} · ${ctx.players.length}\u00a0of\u00a012`
       : view.phase === "discussion"
         ? <>{round} · Turn {view.clue_turn || 1}{topic && <small className="v2-topbar-sub">{topic}</small>}</>
         : view.phase === "voting"
@@ -150,8 +169,8 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
                   ? `${round} · Round rule`
                   : `${round} · Topic`;
   // The seal holds your role once you have seen it and readied.
-  const seal = view.private_role && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
-  const screen = ctx.paused ? (
+  const seal = view.private_role && !ctx.reviewing && !(view.phase === "roles" && !view.role_ready) && !drawing ? <RoleSeal onPeek={peeking} /> : undefined;
+  const screen = ctx.reviewing ? <Roles ctx={ctx} review /> : ctx.paused ? (
     <Table players={ctx.players.filter(p => p.id !== view.my_id)} dim
       stage={<div className="v2-pause"><span className="v2-pause-plaque"><Art name="kit-plaque" /><b>Paused</b></span></div>}>
       <div className="v2-hud v2-hud-body">
@@ -198,7 +217,7 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
           onGear={view.is_host ? () => {ctx.closeSecret(); setGear(true);} : undefined}
           seal={seal}
         />
-        {ctx.connection && <div className="v2-connection">{ctx.connection}</div>}
+        {ctx.connection && <div className="v2-connection" ref={strip}>{ctx.connection}</div>}
         {peek && <RolePeek ctx={ctx} />}
       </div>
       {["discussion","voting"].includes(view.phase) && <>
@@ -234,8 +253,8 @@ export function V2Game({ ctx }: { ctx: V2Ctx }) {
           {[10,15,20,25,30].map(n => <button key={n} aria-pressed={n===view.score_session.target} onClick={()=>ctx.send("session_target",n)}>{n}</button>)}
         </fieldset>}
         <div onClick={e=>{if ((e.target as HTMLElement).closest(".button")) setGear(false);}}>{ctx.hostSettings}</div>
-        {["roles","voting","discussion"].includes(view.phase) && <GameButton variant="secondary" onClick={()=>{setGear(false);ctx.skipRound();}}>Skip round</GameButton>}
         <div className="v2-drawer-foot">
+          {ctx.canSkipRound && <GameButton variant="secondary" onClick={()=>{setGear(false);ctx.skipRound();}}>Skip round</GameButton>}
           {["discussion","voting","roles"].includes(view.phase) && !view.paused && (
             <GameButton variant="secondary" onClick={() => { setGear(false); ctx.send("pause"); }}>
               Pause the round
@@ -276,12 +295,18 @@ function useSeats(ctx: V2Ctx, tag: (p: Player, order: number) => Partial<TablePl
   return others.map((p, i) => ({ id: p.id, name: p.name, look: p.look, ...tag(p, i) }));
 }
 
-/** Names, bold, up to four; past that the first three and how many more. */
+/** A name cut to fit a list of several; the full name is on the seat. */
+const brief = (name: string) => (name.length > 16 ? name.slice(0, 15).trimEnd() + "…" : name);
+
+/** Names, bold, up to four; past that the first three and how many more.
+ *  A longer list, or long names, show two, so the line stays short. */
 function Names({ ids, name }: { ids: string[]; name: (id?: string | null) => string }) {
-  const shown = ids.length > 4 ? ids.slice(0, 3) : ids;
+  const long = ids.slice(0, 4).reduce((n, id) => n + name(id).length, 0) > 32;
+  const most = long || ids.length > 4 ? 2 : 3;
+  const shown = ids.length > most + 1 ? ids.slice(0, most) : ids;
   return (
     <>
-      {shown.map((id, i) => <span key={id}>{i > 0 ? ", " : ""}<b>{name(id)}</b></span>)}
+      {shown.map((id, i) => <span key={id}>{i > 0 ? ", " : ""}<b>{shown.length > 1 ? brief(name(id)) : name(id)}</b></span>)}
       {ids.length > shown.length && <> and {ids.length - shown.length} more</>}
     </>
   );
@@ -303,6 +328,75 @@ function YourCards({ ctx, nudge = false }: { ctx: V2Ctx; nudge?: boolean }) {
     >
       {null}
     </CardsTray>
+  );
+}
+
+/** Card plays and public notes on one line, so they never push into the felt.
+ *  Tapping it opens them all. */
+function CardLine({ ctx }: { ctx: V2Ctx }) {
+  const { view } = ctx;
+  const [open, setOpen] = useState(false);
+  const notes = noteCount(view);
+  const plays = view.cards?.active ? view.cards.plays.length : 0;
+  if (!notes && !plays) return null;
+  return (
+    <>
+      <div className="v2-old v2-notes v2-cardline">
+        <PlaysStrip view={view} who={ctx.who} />
+        <PublicNotes view={view} who={ctx.who} />
+        <button type="button" onClick={() => setOpen(true)} aria-label={`See all cards played (${plays}) and notes (${notes})`}>See all</button>
+      </div>
+      {createPortal(<Drawer title="Cards on the table" open={open} onClose={() => setOpen(false)}>
+        <div className="v2-old v2-cardlist">
+          <PlaysStrip view={view} who={ctx.who} />
+          <PublicNotes view={view} who={ctx.who} />
+        </div>
+      </Drawer>, document.querySelector(".v2-app") ?? document.body)}
+    </>
+  );
+}
+
+/** Clue slips on the felt: yours first, then as many as fit. The rest are one
+ *  tap away on the Clue board, never cut through the middle of a line. */
+function ClueSlips({ mine, slips, onBoard }: { mine: ReactNode; slips: { id: string; name: string; text: string }[]; onBoard: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState(0);
+  const fit = () => {
+    const el = box.current;
+    const stage = el?.closest<HTMLElement>(".v2-stage");
+    if (!el || !stage) return;
+    const all = Array.from(el.querySelectorAll<HTMLElement>("[data-slip]"));
+    const more = el.querySelector<HTMLElement>(".v2-slip-more");
+    all.forEach((s) => (s.style.display = ""));
+    if (more) more.style.display = "none";
+    const css = getComputedStyle(stage);
+    const room = stage.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    const bottom = () => Array.from(el.children).reduce((n, c) => Math.max(n, (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight), 0) - el.offsetTop;
+    let left = all.length;
+    if (bottom() > room && more) {
+      more.style.display = "";
+      while (left > 0 && bottom() > room) all[--left].style.display = "none";
+      // Not even one fits: the headline already links to the Clue board.
+      if (!left) more.style.display = "none";
+    }
+    setHidden(all.length - left);
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const stage = box.current?.closest(".v2-stage");
+    if (!stage) return;
+    const watch = new ResizeObserver(fit);
+    watch.observe(stage);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div className="v2-slips" ref={box}>
+      {mine}
+      {slips.map((s) => (
+        <span key={s.id} data-slip="" className="v2-slip">{s.name}: {s.text}</span>
+      ))}
+      <button type="button" className="v2-slip-more" onClick={onBoard}>+{hidden} more on the Clue board</button>
+    </div>
   );
 }
 
@@ -329,11 +423,9 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
   return (
     <>
       <p className="v2-line">First to {ctx.view.score_session.target} points</p>
-      <ComebackNote ctx={ctx} />
       <div className="v2-podium" aria-hidden="true">
         {[sorted[1],sorted[0],sorted[2]].map(p=>p && <Art key={p.id} name={p.look+"-portrait"} alt={p.name}/>)}
       </div>
-      <WantedPoster view={ctx.view} who={ctx.who}/>
       <ol className="v2-standings standings">
         {sorted.map((p) => {
           const art = isLook(p.look) ? lookArt(p.look, "portrait", manifest) : null;
@@ -346,6 +438,8 @@ function Standings({ ctx }: { ctx: V2Ctx }) {
           );
         })}
       </ol>
+      <WantedPoster view={ctx.view} who={ctx.who}/>
+      <ComebackNote ctx={ctx} />
     </>
   );
 }
@@ -365,14 +459,14 @@ function ComebackNote({ ctx }: { ctx: V2Ctx }) {
       </p>
     );
   return (
-    <div className="v2-comeback">
-      <p><b>Underdogs</b> are {s.gap} or more points under the Leader.</p>
+    <details className="v2-comeback">
+      <summary><span><b>Underdogs</b> are {s.gap} or more points under the Leader.</span></summary>
       <ul>
         <li>They draw free.</li>
         <li>They can bet 3. A winning bet pays +1 more.</li>
         <li>Lose a bet bigger than your points? Drink or Dare.</li>
       </ul>
-    </div>
+    </details>
   );
 }
 
@@ -431,7 +525,7 @@ function Lobby({ ctx }: { ctx: V2Ctx }) {
               disabled={ctx.busy}
               onClick={() => ctx.send("ready", !me?.ready)}
             >
-              {me?.ready ? "You're ready" : "I'm ready"}
+              {me?.ready ? "You're ready ✓ · Tap to undo" : "I'm ready"}
             </GameButton>
           )}
         </Actions>
@@ -489,18 +583,13 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     : rule !== "classic"
       ? ROUND_RULES[rule].instruction
       : view.is_host
-        ? "Open the vote when everyone is ready."
+        ? "Vote once everyone’s ready."
         : `${ctx.name(view.host_id)} opens the vote.`;
   return (
     <Table
       players={seats}
       stage={
-        <div className="v2-slips">
-          {slips.map(({ p, c }) => (
-            <KraftSlip key={p.id}>
-              {p.name}: {c!.text}
-            </KraftSlip>
-          ))}
+        <ClueSlips onBoard={onBoard} slips={slips.map(({ p, c }) => ({ id: p.id, name: p.name, text: c!.text }))} mine={<>
           {!nonverbal && !view.paused && (
             <button type="button" className="v2-slip v2-slip-button" aria-label={(mine?"Edit my clue for turn ":"Add clue for turn ")+turn} disabled={ctx.busy} onClick={() => ctx.editClue(turn)}>
               {mine ? `You: ${mine.text}` : `Your clue for turn ${turn}…`}
@@ -516,17 +605,14 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
               Mark my turn performed
             </button>
           )}
-        </div>
+        </>} />
       }
     >
       <div className="v2-hud v2-hud-body">
         {/* The Clue board link lives in the headline, clear of every seat tag. */}
         <Headline sub={<>{sub} <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button></>}>Who sounds suspicious?</Headline>
         <Actions tray={!!view.cards?.active}>
-          <div className="v2-old v2-notes">
-            <PlaysStrip view={view} who={ctx.who} />
-            <PublicNotes view={view} who={ctx.who} />
-          </div>
+          <CardLine ctx={ctx} />
           {waiting.length > 0 && <p className="v2-line v2-wait" role="status">
             {/* A long list would push the felt off a small phone: name the first few. */}
             Not ready to vote: <Names ids={waiting} name={ctx.name} />
@@ -567,6 +653,10 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
 
 /* ---------- Voting ---------- */
 
+/** With the suspect already on the record, a Detective only picks the Accomplice. */
+const recordedMode = (mode: PickMode, view: View, detective: boolean): PickMode =>
+  detective && view.cards?.active && view.cards.on_record.some((r) => r.player_id === view.my_id) ? "accomplice" : mode;
+
 type PickMode = "suspect" | "accomplice" | "decoy";
 
 function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
@@ -576,7 +666,14 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   const detective = role === "detective";
   const cleared = detective ? view.private_role?.cleared_id ?? null : null;
   const [mode, setMode] = useState<PickMode>(crew ? "accomplice" : "suspect");
+  const picking: PickMode = recordedMode(mode, view, detective);
   const [cardSheet, setCardSheet] = useState(false);
+  // On the Record already locked this suspect, so the ballot carries it. It
+  // binds everyone but the Imposter (game.rs "vote").
+  const recorded = view.private_role?.imposter
+    ? null
+    : (view.cards?.active && view.cards.on_record.find((r) => r.player_id === view.my_id)?.vote) || null;
+  const suspect = recorded ?? ballot.vote;
   // Ballot cards ride with the vote; they are chosen in a sheet, not on the felt.
   const ballotCards = !!view.cards?.active && view.cards.mine.hand.some((h) => h.playable && card(h.id)?.windows.includes("ballot"));
   const topPayout = view.betting.top_payout ?? 3;
@@ -586,17 +683,17 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   // Losing a bet bigger than your points sends you to Drink or Dare.
   const myPoints = view.players.find((p) => p.id === view.my_id)?.points ?? 0;
   const betTitle = role ? CAST[role].bet : view.private_role?.imposter ? "Bet on your escape" : "Confidence bet";
-  const ready = crew ? !!ballot.accomplice && !!ballot.decoy : detective ? !!ballot.vote && !!ballot.accomplice : !!ballot.vote;
+  const ready = crew ? !!ballot.accomplice && !!ballot.decoy : detective ? !!suspect && !!ballot.accomplice && ballot.accomplice !== suspect : !!suspect;
   const locked = !!view.my_vote;
   const pick = (id: string) => {
     play("tap");
-    if (mode === "accomplice") {
+    if (picking === "accomplice") {
       ballot.setAccomplice(id);
       if (crew && ballot.decoy === id) ballot.setDecoy(null);
       if (detective && ballot.vote === id) ballot.setVote("");
       // The Imposter names the accomplice first, then the decoy.
       if (crew && (!ballot.decoy || ballot.decoy === id)) setMode("decoy");
-    } else if (mode === "decoy") {
+    } else if (picking === "decoy") {
       ballot.setDecoy(id);
       if (ballot.accomplice === id) ballot.setAccomplice(null);
     } else {
@@ -607,7 +704,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
   };
   const seats = useSeats(ctx, (p) => {
     const marks = [
-      ballot.vote === p.id && !crew ? "Your suspect" : null,
+      suspect === p.id && !crew ? (recorded ? "On the record" : "Your suspect") : null,
       ballot.accomplice === p.id ? "Accomplice" : null,
       ballot.decoy === p.id ? "Decoy" : null,
       p.id === cleared ? "Cleared" : null,
@@ -615,25 +712,31 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     return {
       selected: !!marks.length && p.id!==cleared,
       disabled: ctx.busy || view.paused,
-      onTap: locked || p.id === cleared ? undefined : () => pick(p.id),
+      onTap: locked || p.id === cleared || p.id === recorded || (recorded && !detective) ? undefined : () => pick(p.id),
       tag: (
         <NameTag
           name={p.name}
           sub={marks[0] ?? (!p.connected ? "Reconnecting…" : undefined)}
           // Accomplice picks are lime, the suspect or decoy red, so both read
           // apart even on a crowded table where the labels are hidden.
-          ring={p.id === cleared || !p.connected ? "grey" : ballot.accomplice === p.id ? "lime" : (crew ? ballot.decoy === p.id : ballot.vote === p.id) ? "red" : undefined}
+          ring={p.id === cleared || !p.connected ? "grey" : ballot.accomplice === p.id ? "lime" : (crew ? ballot.decoy === p.id : suspect === p.id) ? "red" : undefined}
         />
       ),
     };
   });
   const heading = locked ? "Your vote is locked" : crew ? "Find your crew" : role === "accomplice" ? "Who takes the fall?" : "Who's the Imposter?";
+  // Tags shorten long names on a full table, so the picks are spelled out here.
+  const picks = [
+    detective && suspect ? `Imposter: ${brief(ctx.name(suspect))}` : null,
+    (crew || detective) && ballot.accomplice ? `Accomplice: ${brief(ctx.name(ballot.accomplice))}` : null,
+    crew && ballot.decoy ? `Decoy: ${brief(ctx.name(ballot.decoy))}` : null,
+  ].filter(Boolean).join(" · ");
   const progress = `${view.vote_count} of ${ctx.players.length} voted`;
   const stillVoting = ctx.players.filter((p) => !p.left && !(view.voted_ids ?? []).includes(p.id)).map((p) => p.id);
   const modes: [PickMode, string][] = crew
-    ? [["accomplice", "Your accomplice"], ["decoy", "The decoy"]]
+    ? [["accomplice", "Your Accomplice"], ["decoy", "The Decoy"]]
     : detective
-      ? [["suspect", "The Imposter"], ["accomplice", "The accomplice"]]
+      ? [["suspect", "The Imposter"], ["accomplice", "The Accomplice"]]
       : [];
   return (
     <Table
@@ -657,7 +760,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
             {modes.length > 0 && (
               <div className="v2-modes" role="tablist" aria-label="What you're picking">
                 {modes.map(([m, text]) => (
-                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>
+                  <button key={m} type="button" role="tab" aria-selected={picking === m} disabled={!!recorded && m === "suspect"} onClick={() => setMode(m)}>
                     <span className={`v2-dot ${m === "accomplice" ? "v2-dot-lime" : "v2-dot-red"}`} aria-hidden="true" />
                     {text}
                   </button>
@@ -665,7 +768,14 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
               </div>
             )}
             {role==="imposter" && <p className="v2-line">Escape to score.</p>}
-            {cleared && <p className="v2-line">{ctx.name(cleared)} is Cleared: not the Imposter or the Accomplice.</p>}
+            {role === "accomplice" && <p className="v2-line">Your vote counts like anyone's. An odd vote can give you away.</p>}
+            {(cleared || recorded) && (
+              <p className="v2-line">
+                {cleared && <>Cleared: <b>{brief(ctx.name(cleared))}</b></>}
+                {cleared && recorded && " · "}
+                {recorded && <>On the Record: <b>{brief(ctx.name(recorded))}</b></>}
+              </p>
+            )}
             {view.betting.eligible && (
               <>
                 <BetChips value={ballot.bet} max={view.betting.max_stake} onChange={ballot.setBet} disabled={ctx.busy || view.paused} />
@@ -689,24 +799,18 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     >
       <div className="v2-hud v2-hud-body">
         <Headline sub={<>
-          {locked ? "Waiting for the other votes" : `${progress} · tap a face`}
+          {locked ? "Waiting for the other votes" : picks ? picks : recorded && !detective ? progress : !crew && !detective && suspect ? `${progress} · you pick ${ctx.name(suspect)}` : `${progress} · tap a face`}
           {" "}
           {/* The Clue board link lives in the headline while voting: lower on the
               felt it collides with tips and card buttons, higher with the far row's tags. */}
           <button type="button" className="v2-sub-link" onClick={onBoard}>Clue board</button>
         </>}>{heading}</Headline>
-        {!locked && role === "accomplice" && (
-          <p className="v2-line v2-tip">Your vote counts like anyone's. An odd vote can give you away.</p>
-        )}
         <Actions tray={!!view.cards?.active}>
-          <div className="v2-old v2-notes v2-vote-feed">
-            <PublicNotes view={view} who={ctx.who}/>
-            <PlaysStrip view={view} who={ctx.who} />
-          </div>
+          <CardLine ctx={ctx} />
           {locked ? (
             <p className="v2-line">{progress}</p>
           ) : (
-            <>
+            <div className={ballotCards ? "v2-vote-buttons two" : "v2-vote-buttons"}>
               {ballotCards && (
                 <GameButton variant="secondary" disabled={ctx.busy} onClick={() => setCardSheet(true)}>
                   {ballot.card ? `With your vote: ${card(ballot.card.id)?.name ?? "a card"}` : "Add a card to your vote"}
@@ -716,7 +820,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
                 disabled={ctx.busy || view.paused || !ready || !ballotCardReady(ballot.card)}
                 onClick={() =>
                   ballot.lock({
-                    player_id: crew ? ballot.accomplice : ballot.vote,
+                    player_id: crew ? ballot.accomplice : suspect,
                     stake: view.betting.eligible ? ballot.bet : 0,
                     ...(crew && { accomplice_id: ballot.accomplice, decoy_id: ballot.decoy }),
                     ...(detective && { accomplice_id: ballot.accomplice }),
@@ -726,7 +830,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
               >
                 {ballot.bet > 0 && view.betting.eligible ? `Lock my vote · Bet ${ballot.bet}` : "Lock my vote"}
               </GameButton>
-            </>
+            </div>
           )}
         </Actions>
       </div>
@@ -737,7 +841,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
             view={view}
             value={ballot.card}
             onChange={ballot.setCard}
-            accused={crew ? ballot.accomplice : ballot.vote}
+            accused={crew ? ballot.accomplice : suspect}
             stake={view.betting.eligible ? ballot.bet : 0}
             who={ctx.who}
           />
@@ -799,6 +903,9 @@ function Verdict({ ctx }: { ctx: V2Ctx }) {
             {result && (
               <div className={`v2-result outcome-art ${result.good ? "good" : "bad"}`} aria-live="polite">
                 <b>{result.headline}</b>
+                {delta != null && verdict?.my_delta != null && delta !== verdict.my_delta && (
+                  <small>Vote and bet {signed(verdict.my_delta)} · Cards and draw {signed(delta - verdict.my_delta)}</small>
+                )}
                 {delta != null && (
                   <span>
                     {betOnly ? "Lost bet " : ""}

@@ -113,7 +113,8 @@ async function smokeBrowserGuests(page) {
       p.on("pageerror", (e) => failures.push(e.message));
       const origin = new URL(invitation).origin;
       p.on("request", (r) => {
-        if (!r.url().startsWith(origin))
+        // blob: is the reconnect picture, kept in memory from this same origin.
+        if (!r.url().startsWith(origin) && !r.url().startsWith(`blob:${origin}`))
           failures.push(`External dependency: ${r.url().split("#")[0]}`);
       });
       // Leave the signed invitation URL intact.
@@ -284,10 +285,12 @@ async function smokeBrowserGuests(page) {
         private_role: { imposter: !!imposter },
       });
       await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      // Hidden at once by an attribute; React then removes the elements.
       assert(
-        await p.locator(".v2-word, .v2-role-card, .v2-intel").count() === 0,
+        await p.evaluate(() => [...document.querySelectorAll(".v2-word, .v2-role-card, .v2-intel")].every((el) => getComputedStyle(el).visibility === "hidden")),
         "Page exit left the private face visible",
       );
+      await p.waitForFunction(() => !document.querySelector(".v2-word, .v2-role-card, .v2-intel"));
       await p
         .getByRole("button", { name: "Reveal my role", exact: true })
         .click();

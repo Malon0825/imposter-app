@@ -1852,13 +1852,20 @@ strong {
   animation: scanpulse 2s infinite;
 }
 .camera-active,
+.camera-active body,
 .camera-active #root,
 .camera-active .app-shell,
 .camera-active .screen {
   background: transparent !important;
 }
+.camera-active .screen {
+  isolation: isolate;
+}
+/* Dims the camera picture around the box, so the words stay readable in a bright room. */
 .camera-active .scan-area {
+  z-index: -1;
   background: transparent;
+  box-shadow: 0 0 0 100vmax #0e120fe0;
 }
 .sheet-scrim {
   position: fixed;
@@ -4312,7 +4319,7 @@ img.topic-emblem { object-fit: contain; }
 .complaint-sheet .report-sheet-check { border-color: var(--ink-dk); }
 .complaint-sheet .report-sheet-check.checked { background: transparent; color: var(--stamp); border-color: var(--stamp); }
 /* 40 reconnecting */
-.reconnect-art { width: min(80vw, 300px); height: min(26dvh, 210px); margin: 0 auto 8px; }
+.reconnect-art { width: min(80vw, 300px); height: min(25dvh, 204px); margin: 0 auto 8px; object-fit: contain; }
 
 /* 41 how to play: the field guide */
 .guide-art { width: 100%; height: min(22dvh, 170px); margin: 0 0 12px; }

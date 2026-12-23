@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.imposter_app" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- The launch screen matches the game, so opening it never flashes white. -->
+        <item name="android:windowBackground">@color/launch</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/launch</item>
     </style>
 </resources>

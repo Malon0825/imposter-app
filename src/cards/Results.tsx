@@ -240,9 +240,11 @@ export function WantedPoster({ view, who }: { view: View; who: Who }) {
 export function StandingTags({ cards, id }: { cards: CardsView | null | undefined; id: string }) {
   if (!cards?.on) return null;
   const underdog = cards.standing?.underdogs.includes(id);
+  const bounty = cards.standing?.leaders.includes(id) ? cards.standing.bounty : 0;
   const hand = cards.hand_counts[id] ?? 0;
   return (
     <span className="pc-standing-tags">
+      {!!bounty && <Stamp className="pc-underdog-tag pc-bounty-tag">Bounty +{bounty}</Stamp>}
       {underdog && <Stamp tone="lime" className="pc-underdog-tag">Underdog</Stamp>}
       {hand > 0 && (
         <span className="pc-hand-count" aria-label={`${hand} cards`}>

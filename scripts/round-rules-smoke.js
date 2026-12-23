@@ -94,12 +94,15 @@ async function roundRulesSmoke(page) {
     await guest.getByRole("heading", { name: "Friday night" }).waitFor();
     stage = "enable random rules";
     await button(page, "Settings").click();
-    await button(page,"Rules and word deck").click();
-    await page.getByRole("switch", { name: "Random round rules" }).click();
+    await page.getByRole("switch", { name: "Random rules" }).click();
     await page
-      .getByRole("switch", { name: "Random round rules", checked: true })
+      .getByRole("switch", { name: "Random rules", checked: true })
       .waitFor();
     await capture("02-settings-on");
+    // The same switch is not offered twice: the sheet only explains the rules.
+    await button(page,"Rules and word deck").click();
+    await page.getByText("In the draw").waitFor();
+    assert((await page.getByRole("dialog").last().getByRole("switch").count()) === 0, "Lobby rules sheet repeats the settings switches");
     await button(page, "Done").click();
 
     const RULE_NAMES = {
@@ -209,7 +212,7 @@ async function roundRulesSmoke(page) {
     stage = "change settings while paused";
     await page.getByRole("heading", { name: "A little pause." }).waitFor();
     await button(page, "Settings").click();
-    await button(page,"Round controls").click();
+    await button(page,"Rules and word deck").click();
     await page.getByRole("switch", { name: "Random round rules" }).click();
     await page.getByText("Random rules are off from next round.").waitFor();
     assert((await snapshot(host)).paused, "Settings unpaused the round");
@@ -219,7 +222,7 @@ async function roundRulesSmoke(page) {
       .getByRole("heading", { name: "Who sounds suspicious?" })
       .waitFor();
     await button(page, "Settings").click();
-    await button(page,"Round controls").click();
+    await button(page,"Rules and word deck").click();
     await page.getByText("Random rules are off from next round.").waitFor();
     await capture("09-off-next-round");
     await button(page, "Done").click();
