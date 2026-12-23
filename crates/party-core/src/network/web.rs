@@ -1057,6 +1057,38 @@ mod tests {
         assert_eq!(Session::resolve(&moved).await.unwrap(), host.invitation());
     }
     #[tokio::test]
+    async fn closed_listeners_reopen_on_the_same_link() {
+        let host = host().await;
+        let invitation = host.invitation();
+        let invite = SharedInvitation::parse(&invitation).unwrap();
+        let guest = Session::join(&invitation, "Sam").await.unwrap();
+        let page = format!("{}join", invite.browser.endpoint);
+        // What Android does to the listeners when Wi-Fi drops.
+        host.host.as_ref().unwrap().network.read().unwrap().close();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while reqwest::get(&page).await.is_ok() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the listeners never closed");
+        tokio::time::timeout(Duration::from_secs(25), async {
+            while reqwest::get(&page).await.is_err() || guest.snapshot().await.is_err() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .expect("guests could not come back on the link they had");
+        assert_eq!(host.invitation(), invitation);
+        let log = host.diagnostics().unwrap().to_string();
+        assert!(log.contains("host_reopened"));
+        // A healthy party is left alone.
+        let before = log.matches("host_reopened").count();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let after = host.diagnostics().unwrap().to_string();
+        assert_eq!(after.matches("host_reopened").count(), before);
+    }
+    #[tokio::test]
     async fn router_restart_restores_existing_party_at_the_new_address() {
         let host = host().await;
         let invite = SharedInvitation::parse(&host.invitation()).unwrap();

@@ -2,7 +2,7 @@
 
 **The one place to look up how the game works today.** Every rule here is what `crates/party-core/` does, with the function to check named next to it. Other docs are plans, history or player copy. When this file and the code disagree, the code wins: fix this file in the same commit. Every patch that changes a mechanic updates this file (see [CLAUDE.md](CLAUDE.md)).
 
-Last checked against the code: 2026-12-23, version 2.0.1.
+Last checked against the code: 2026-12-24, version 2.0.1.
 
 ## Words players see
 
@@ -29,7 +29,7 @@ One mechanic, one word, everywhere a player can read it: app screens, card text,
 - **The host's phone owns the game.** State lives in host memory; guests poll. Ending the host process ends the party.
 - **Browser guests play the full game, power cards included.** They may send only the player actions in `GUEST_ACTIONS` (`network/web.rs`): ready, look, Ready to vote, topic vote, role ready, clue, performed, vote, report, Drink or Dare choice and done, skip, leave, and the card actions draw, skip draw, draw ready, play card, change bet and Last Word. Host controls (start, settings, Deal now, pause) are refused with "Only the installed host app can do that."
 - **Looks:** each player plays as one of 12 looks (`LOOKS`, `game.rs`), and no two players in a party share one. Joining (and creating the party) gives you a random free look. In the lobby you can switch to any free look (`look` action). A player who leaves frees theirs. Looks don't change roles, votes or points.
-- **After a router outage**, the running host keeps the party. If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
+- **After a router outage**, the running host keeps the party. If it gets the same address back, it reopens the same link and guests return by themselves (`keep_listening`, `network.rs`). If its Wi-Fi address changes, bring the host app to the foreground and show the new invitation. Installed guests can scan it to restore their seat. Browser guests can request the same seat with **Reconnect my player** and host approval.
 - **The QR is a short link** (`ShortInvitation`, `network/web.rs`). The host swaps it for the full invitation, which **Copy invitation** still copies. An installed 2.0.0 guest can't read the short link in its own scanner: it must update, use the phone's Camera, or paste the copied invitation.
 - **Same version to join:** an installed guest must run the same release line as the host (`GAMEPLAY_VERSION`, `network.rs`). A 1.3.x app is told to update and can join in the browser instead.
 - **Session target:** 10, 15, 20, 25 or 30 points, set in the lobby. It locks when the first round starts.
