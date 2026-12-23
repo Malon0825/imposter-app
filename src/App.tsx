@@ -795,11 +795,11 @@ export default function App() {
   }, [wantsTable, view?.phase]);
   // The reconnect picture is wanted exactly when the network is gone, and the
   // browser may have dropped its copy: keep one in memory while playing.
-  const [reconnectArt, setReconnectArt] = useState(webGuest ? "" : "/art/v2/kit-ring.webp");
+  const [reconnectArt, setReconnectArt] = useState(webGuest ? "" : "/art/v2/moustache-seat.webp");
   useEffect(() => {
     if (!webGuest || !sessionId || reconnectArt) return;
     let alive = true;
-    void fetch("/art/v2/kit-ring.webp")
+    void fetch("/art/v2/moustache-seat.webp")
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => { if (alive && b) setReconnectArt(URL.createObjectURL(b)); })
       .catch(() => {});
