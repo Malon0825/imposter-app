@@ -190,7 +190,7 @@ impl ShortInvitation {
 pub(super) struct WebHost {
     assets: Arc<WebAssets>,
     sessions: Mutex<BrowserSessions>,
-    rates: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    rates: Mutex<HashMap<(IpAddr, bool), (Instant, u32)>>,
 }
 #[derive(Default)]
 struct BrowserSessions {
@@ -324,12 +324,18 @@ async fn guard(State(state): State<HostState>, request: Request, next: Next) -> 
         if rates.len() > 128 {
             rates.retain(|_, (time, _)| time.elapsed() < Duration::from_secs(5));
         }
-        let entry = rates.entry(peer.0.ip()).or_insert((Instant::now(), 0));
+        // Phones behind a Wi-Fi extender can share one address, and a full
+        // table draws many pictures at once: count those apart from game calls.
+        let game_call = request.method() == Method::POST;
+        let most = if game_call { 480 } else { 3000 };
+        let entry = rates
+            .entry((peer.0.ip(), game_call))
+            .or_insert((Instant::now(), 0));
         if entry.0.elapsed() >= Duration::from_secs(5) {
             *entry = (Instant::now(), 0);
         }
         entry.1 += 1;
-        if entry.1 > 240 {
+        if entry.1 > most {
             return error(
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limit",
@@ -1416,6 +1422,21 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(script.headers()["cache-control"], "private, max-age=14400");
+        // A full table's pictures from one address never block its game calls.
+        for _ in 0..600 {
+            let picture = client
+                .get(format!("{}assets/game.js", invite.browser.endpoint))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(picture.status(), StatusCode::OK);
+        }
+        assert_eq!(
+            Session::resolve(host.snapshot().await.unwrap()["host_qr"].as_str().unwrap())
+                .await
+                .unwrap(),
+            host.invitation()
+        );
         assert!(page.headers().get("access-control-allow-origin").is_none());
         assert!(page.text().await.unwrap().contains("Offline party"));
         let native = Session::join(&host.invitation(), "Sam").await.unwrap();
