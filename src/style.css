@@ -1858,8 +1858,14 @@ strong {
 .camera-active .screen {
   background: transparent !important;
 }
+.camera-active .screen {
+  isolation: isolate;
+}
+/* Dims the camera picture around the box, so the words stay readable in a bright room. */
 .camera-active .scan-area {
+  z-index: -1;
   background: transparent;
+  box-shadow: 0 0 0 100vmax #0e120fe0;
 }
 .sheet-scrim {
   position: fixed;
