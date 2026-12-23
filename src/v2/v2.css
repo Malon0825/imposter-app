@@ -1588,3 +1588,9 @@ button.v2-seat-box {
   .v2-home h1 span, .op-says, .op-line, .op-dust img, .op-lineup img, .op-dark.word::after { animation: none !important; }
   .op-dark i, .op-word > span { transition: none; }
 }
+
+/* The room stays up behind every change of screen, so a phase never opens on nothing. */
+@media (max-width: 480px) {
+  /* Not while scanning: the camera shows through the page. */
+  .illustrated-shell:not(.is-scanning) { background: #141916 url(/art/v2/room-back.webp) 50% 0 / cover no-repeat; }
+}
