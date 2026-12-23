@@ -1377,7 +1377,7 @@ button.v2-seat-box {
 .v2-home-deck img:first-child { transform: rotate(-14deg); }
 .v2-home-deck img:last-child { transform: rotate(14deg); }
 .illustrated-shell:not(.is-scanning) > .screen:is(.screen-create,.screen-host_setup,.screen-scan,.screen-wifi,.screen-invitation,.screen-web_join,.screen-identity,.screen-recover,.screen-story,.screen-help,.screen-session_setup,.screen-topics,.screen-reconnecting) {
-  background: linear-gradient(#12110c44,#17100b9c 32%,#16100ae8 83%),url(/art/v2/room-back.webp) center top/auto max(72dvh,540px) no-repeat,#17110c;
+  background: linear-gradient(#12110c44,#17100b9c 32%,#16100ae8 83%),url(/art/v2/room-back.webp) center top/max(100%,41.2dvh,308px) auto no-repeat,#17110c;
   color:#fff1d8;
 }
 .illustrated-shell .screen:not(:has(.v2-app)) > h1 { font:700 clamp(27px,8.2vw,38px)/1.02 Fredoka,sans-serif; text-align:center; text-shadow:0 2px 5px #150c04; }

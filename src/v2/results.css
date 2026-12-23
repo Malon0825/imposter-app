@@ -905,13 +905,14 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
 .illustrated-shell .sheet-grab:focus-visible > span { outline: 2px solid #fff; outline-offset: 4px; opacity: 1; }
 
 /* Joining: the button is always on screen, over the page's own colour. */
-.illustrated-shell :is(.screen-identity, .screen-web_join) .actions {
+.illustrated-shell :is(.screen-identity, .screen-web_join, .screen-create, .screen-host_setup) .actions {
   position: sticky; bottom: 0; z-index: 3; margin-inline: -24px; padding: 14px 24px calc(12px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(transparent, #17110c 14px);
 }
-.illustrated-shell .screen:is(.screen-identity, .screen-web_join) { padding-bottom: 0; }
+.illustrated-shell .screen:is(.screen-identity, .screen-web_join, .screen-create, .screen-host_setup) { padding-bottom: 0; }
 @media (max-height: 680px) {
   .illustrated-shell .screen-identity .chosen-look { height: 84px; }
+  .illustrated-shell .screen-create .v2-host { height: 96px; }
   .illustrated-shell .screen-identity .fill-form { gap: 10px; margin-top: 8px; }
   .illustrated-shell .screen:is(.screen-identity, .screen-web_join) > .appbar { margin-bottom: 4px; }
 }
@@ -974,3 +975,14 @@ button.dd-card:disabled { cursor: default; filter: drop-shadow(0 14px 16px rgba(
 
 .illustrated-shell .pc-replay ol { grid-template-columns: minmax(0, 1fr); }
 .pc-replay-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* Long names in the near row: every other tag steps up, so each has twice the room. */
+.v2-scene.crowded.long-names .v2-seat.near.v2-seat-box { clip-path: none; }
+.v2-scene.crowded.long-names .v2-seat.near .v2-seat-tag .v2-tag { max-width: min(30vw, 136px); }
+.v2-scene.crowded.long-names .v2-seat.near.v2-seat-box:not(.tag-low) .v2-seat-tag { bottom: calc(8% + 30px); }
+
+/* The headline stays on one line on small phones, clear of the name tags. */
+@media (max-width: 374px), (max-height: 670px) {
+  .v2-hud-body .v2-headline h1 { font-size: min(7.2vw, 28px); }
+}
+.illustrated-shell .v2-standings .pc-bounty-tag { color: #ffb39e; border-color: #ffb39e; }

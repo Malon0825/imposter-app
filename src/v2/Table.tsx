@@ -78,7 +78,7 @@ function SeatView({ seat, player, index }: { seat: Seat; player: TablePlayer; in
  * painted figures go through `figureAt`. */
 function SeatTag({ seat, player, index }: { seat: Seat; player: TablePlayer; index: number }) {
   // Neighbouring tags in a row alternate high and low so they don't collide.
-  const className = `v2-seat v2-seat-box ${seat.row}${index % 2 ? " tag-low" : ""}`;
+  const className = `v2-seat v2-seat-box ${seat.row}${seat.low ? " tag-low" : ""}`;
   if (!player.tag) return null;
   return (
     <div className={className} style={seatStyle(seat, index)}>
@@ -225,6 +225,8 @@ export function Table({
   const seats = seatLayout(players.length);
   // Two rows: near tags move down onto the chest, far tags stay above heads.
   const crowded = seats.some((s) => s.row === "far");
+  // A near-row name too long for its slot gets the row's tags in two steps.
+  const longNames = crowded && players.some((p, i) => seats[i]?.row === "near" && p.name.length > 7);
   const seatsRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => fitScene(sceneRef.current));
@@ -256,7 +258,7 @@ export function Table({
       <div className="v2-backdrop" aria-hidden="true">
         <Art name="room-back-blur" />
       </div>
-      <div ref={sceneRef} className={`v2-scene${dim ? " dim" : ""}${crowded ? " crowded" : ""}`}>
+      <div ref={sceneRef} className={`v2-scene${dim ? " dim" : ""}${crowded ? " crowded" : ""}${longNames ? " long-names" : ""}`}>
         <div className="v2-room" aria-hidden="true">
           <Art name="room-back" />
         </div>

@@ -1,4 +1,3 @@
-import { isLook } from "./v2/looks";
 import {
   useCallback,
   useEffect,
@@ -30,8 +29,10 @@ import {
   recordDiagnostic,
   type HostLog,
 } from "./diagnostics";
-import { parseInvitation, androidAppLink } from "./invitation";
+import { parseInvitation, isShortInvitation, androidAppLink } from "./invitation";
 import { preferences, requestId } from "./storage";
+import { preload, preloadGroup, preloadLooks } from "./v2/art";
+import { isLook } from "./v2/looks";
 import type {
   Credentials,
   DeviceStatus,
@@ -296,7 +297,8 @@ export default function App() {
   const [showQr, setShowQr] = useState(false);
   const hostInvitation =
     view?.host_invitation || (credentials?.is_host ? credentials.invitation : "");
-  const qr = qrImage?.invitation === hostInvitation ? qrImage.url : "";
+  const hostQr = view?.host_qr || hostInvitation;
+  const qr = qrImage?.invitation === hostQr ? qrImage.url : "";
   const [showRoundSettings, setShowRoundSettings] = useState(false);
   const [skipRule, setSkipRule] = useState<boolean | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -608,7 +610,9 @@ export default function App() {
     try {
       const parsed = parseInvitation(incoming);
       if (current.current?.id === parsed.native.party_id) {
-        if (disconnected && !current.current.is_host)
+        const mine = storedSession()?.credentials.invitation;
+        const moved = !!mine && parseInvitation(mine).native.endpoint !== parsed.native.endpoint;
+        if ((disconnected || moved) && !current.current.is_host)
           void execute(() => readInvitation(incoming));
         return;
       }
@@ -757,29 +761,40 @@ export default function App() {
     };
   }, [refreshDevice]);
   useEffect(() => {
-    if (!hostInvitation) return;
+    if (!hostQr) return;
     let alive = true;
-    QRCode.toDataURL(hostInvitation, {
+    QRCode.toDataURL(hostQr, {
       width: 700,
-      margin: 2,
-      // On a bright screen there is nothing to repair: the lowest level gives
-      // this long link the biggest, easiest squares to scan.
-      errorCorrectionLevel: "L",
+      // Scanners look for four clear squares around the code.
+      margin: 4,
+      errorCorrectionLevel: "M",
       color: { dark: "#141916", light: "#F4F1E8" },
     }).then((url) => {
-      if (alive) setQrImage({ invitation: hostInvitation, url });
+      if (alive) setQrImage({ invitation: hostQr, url });
     });
     return () => {
       alive = false;
     };
-  }, [hostInvitation]);
+  }, [hostQr]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2500);
     return () => clearTimeout(t);
   }, [notice]);
+  // Fetch the next screens' art early, so a phase never opens half drawn. The
+  // installed app reads it from the phone; browser guests only get the room.
+  const wantsTable = !!view || (!!page && page !== "home" && page !== "help");
+  useEffect(() => {
+    if (wantsTable) preload(["room-back", "room-back-blur", "room-table", "hands-first-person"]);
+    if (!native) return;
+    if (view?.phase === "lobby" || view?.phase === "topic_voting") preloadGroup("roles");
+    if (view?.phase === "discussion") {
+      preloadGroup("results");
+      preloadLooks(view.players.map((p) => p.look).filter(isLook), ["caught", "cheer"]);
+    }
+  }, [wantsTable, view?.phase]);
   // The reconnect picture is wanted exactly when the network is gone, and the
-  // host serves art with no-store: keep a copy in memory while playing.
+  // browser may have dropped its copy: keep one in memory while playing.
   const [reconnectArt, setReconnectArt] = useState(webGuest ? "" : "/art/v2/kit-ring.webp");
   useEffect(() => {
     if (!webGuest || !sessionId || reconnectArt) return;
@@ -1176,7 +1191,10 @@ export default function App() {
       throw e;
     }
   };
-  const readInvitation = async (text: string) => {
+  const readInvitation = async (scanned: string) => {
+    const text = isShortInvitation(scanned)
+      ? (await api<{ invitation: string }>("resolve", { invitation: scanned.trim() })).invitation
+      : scanned;
     const parsed = parseInvitation(text);
     if (current.current && current.current.id !== parsed.native.party_id)
       throw Error("Scan an updated invitation for your current party.");

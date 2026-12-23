@@ -46,6 +46,13 @@ function localAddress(host: string) {
     (a === 172 && b >= 16 && b <= 31)
   );
 }
+/** The link inside the host's QR. The host swaps it for the full invitation. */
+export function isShortInvitation(text: string): boolean {
+  const match = text
+    .trim()
+    .match(/^http:\/\/([\d.]+):\d+\/j#[\w-]{22}\.[\w-]{22}$/);
+  return !!match && localAddress(match[1]);
+}
 export function parseInvitation(input: string): ParsedInvitation {
   const text = input.trim();
   if (text.length > 10000) throw Error("This invitation is too long.");

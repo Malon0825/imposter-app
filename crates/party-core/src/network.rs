@@ -20,7 +20,7 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 mod web;
-pub use web::{load_web_assets, SharedInvitation, WebAsset, WebAssets};
+pub use web::{load_web_assets, SharedInvitation, ShortInvitation, WebAsset, WebAssets};
 
 type ApiError = (StatusCode, Json<Value>);
 fn err(s: impl ToString) -> ApiError {
@@ -724,6 +724,7 @@ impl Session {
                 host.game.lock().await.view(&self.player_id)
             };
             view["host_invitation"] = json!(self.invitation());
+            view["host_qr"] = json!(self.qr_link());
             Ok(view)
         } else {
             response(
@@ -759,6 +760,23 @@ impl Session {
             )
             .await
         }
+    }
+    /// Turns a scanned QR into the full invitation; other text is unchanged.
+    pub async fn resolve(text: &str) -> GameResult<String> {
+        match ShortInvitation::parse(text) {
+            Some(short) => short.resolve().await,
+            None => Ok(text.trim().into()),
+        }
+    }
+    /// The text for the host's QR: the short link when browsers can join.
+    fn qr_link(&self) -> String {
+        self.host
+            .as_ref()
+            .and_then(|host| {
+                let network = host.network.read().unwrap();
+                ShortInvitation::link(&network.invitation, network.browser.as_ref()?)
+            })
+            .unwrap_or_else(|| self.invitation())
     }
     pub fn invitation(&self) -> String {
         if let Some(host) = &self.host {

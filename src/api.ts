@@ -5,7 +5,7 @@ import type {
   RecoveryData,
   SessionData,
 } from "./types";
-import { parseInvitation } from "./invitation";
+import { isShortInvitation, parseInvitation } from "./invitation";
 import { requestId, storage } from "./storage";
 import { errorKind, recordDiagnostic, recordStatePoll } from "./diagnostics";
 
@@ -45,6 +45,32 @@ const recoveryNameKey = (name: string) =>
     .replace(/\s+/gu, " ")
     .replace(/[‘’]/gu, "'")
     .toLowerCase();
+/** A browser guest who scanned the QR arrives on the short link: swap it for
+ * the full one before the app starts, so everything after works the same. */
+export async function openShortLink(): Promise<void> {
+  if (!webGuest || !isShortInvitation(location.href)) return;
+  const [bytes] = location.hash.slice(1).split(".");
+  const hex = Array.from(atob(bytes.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+    c.charCodeAt(0).toString(16).padStart(2, "0"),
+  ).join("");
+  const admission = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { invitation } = await post<{ invitation: string }>(
+        "/guest/invite",
+        { admission },
+        browserHeaders(),
+      );
+      history.replaceState(null, "", invitation);
+      return;
+    } catch (error) {
+      // The page itself just came from the host, so only a blip is retried.
+      const blip = error instanceof ApiError && ["unreachable", "rate_limit"].includes(error.code);
+      if (!blip || attempt >= 4) throw error;
+      await new Promise((done) => setTimeout(done, 800));
+    }
+  }
+}
 export function entryInvitation(): string {
   if (location.hash.startsWith("#invite=")) return location.href;
   return storedSession()?.credentials.invitation || "";

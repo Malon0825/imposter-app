@@ -14,6 +14,8 @@ export interface Seat {
   row: "near" | "far";
   /** Paint order: higher draws in front. */
   z: number;
+  /** Every other tag in a row hangs lower, so neighbours never collide. */
+  low: boolean;
 }
 
 const ROW_X: Record<number, number[]> = {
@@ -41,16 +43,18 @@ export function seatLayout(others: number): Seat[] {
   const { near, far } = rowCounts(others);
   // In two rows the near row is a little smaller, so the far faces show.
   const nearScale = (NEAR_SCALE[near] ?? 1) * (far ? 0.9 : 1);
-  const nearSeats: Seat[] = (ROW_X[near] ?? []).map((x) => ({
+  const nearSeats: Seat[] = (ROW_X[near] ?? []).map((x, i) => ({
     x,
+    low: i % 2 === 1,
     drop: 0,
     scale: nearScale,
     row: "near",
     // Middle seats are painted in front of the outer ones.
     z: 30 - Math.round(Math.abs(x - 50) / 5),
   }));
-  const farSeats: Seat[] = (ROW_X[far] ?? []).map((x) => ({
+  const farSeats: Seat[] = (ROW_X[far] ?? []).map((x, i) => ({
     x,
+    low: i % 2 === 1,
     drop: FAR.drop,
     scale: FAR.scale,
     row: "far",

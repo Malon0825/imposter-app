@@ -583,7 +583,7 @@ function Discussion({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     : rule !== "classic"
       ? ROUND_RULES[rule].instruction
       : view.is_host
-        ? "Open the vote when everyone is ready."
+        ? "Vote once everyone’s ready."
         : `${ctx.name(view.host_id)} opens the vote.`;
   return (
     <Table
@@ -725,6 +725,12 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     };
   });
   const heading = locked ? "Your vote is locked" : crew ? "Find your crew" : role === "accomplice" ? "Who takes the fall?" : "Who's the Imposter?";
+  // Tags shorten long names on a full table, so the picks are spelled out here.
+  const picks = [
+    detective && suspect ? `Imposter: ${brief(ctx.name(suspect))}` : null,
+    (crew || detective) && ballot.accomplice ? `Accomplice: ${brief(ctx.name(ballot.accomplice))}` : null,
+    crew && ballot.decoy ? `Decoy: ${brief(ctx.name(ballot.decoy))}` : null,
+  ].filter(Boolean).join(" · ");
   const progress = `${view.vote_count} of ${ctx.players.length} voted`;
   const stillVoting = ctx.players.filter((p) => !p.left && !(view.voted_ids ?? []).includes(p.id)).map((p) => p.id);
   const modes: [PickMode, string][] = crew
@@ -793,7 +799,7 @@ function Voting({ ctx, onBoard }: { ctx: V2Ctx; onBoard: () => void }) {
     >
       <div className="v2-hud v2-hud-body">
         <Headline sub={<>
-          {locked ? "Waiting for the other votes" : recorded && !detective ? progress : !crew && !detective && suspect ? `${progress} · you pick ${ctx.name(suspect)}` : `${progress} · tap a face`}
+          {locked ? "Waiting for the other votes" : picks ? picks : recorded && !detective ? progress : !crew && !detective && suspect ? `${progress} · you pick ${ctx.name(suspect)}` : `${progress} · tap a face`}
           {" "}
           {/* The Clue board link lives in the headline while voting: lower on the
               felt it collides with tips and card buttons, higher with the far row's tags. */}
